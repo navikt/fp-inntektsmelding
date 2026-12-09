@@ -41,8 +41,8 @@ import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.ForespørselStatus;
 import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.ForespørselType;
 import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.Ytelsetype;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskData;
-import no.nav.vedtak.felles.prosesstask.api.ProsessTaskHandler;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskGruppe;
+import no.nav.vedtak.felles.prosesstask.api.ProsessTaskHandler;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskTjeneste;
 import no.nav.vedtak.felles.prosesstask.api.TaskType;
 
@@ -90,7 +90,7 @@ class EndretFørsteUttaksdatoVarslingTest {
         assertThat(tasks).hasSize(2);
         assertThat(tasks.get(0).taskType()).isEqualTo(TaskType.forProsessTask(OppdaterSakMedEndretFørsteUttaksdatoTask.class));
         assertThat(tasks.get(1).taskType()).isEqualTo(TaskType.forProsessTask(OppdaterDialogMedEndretFørsteUttaksdatoTask.class));
-        assertThat(captor.getValue().getTasks()).extracting(ProsessTaskGruppe.Entry::sekvens).containsExactly("1", "2");
+        assertThat(captor.getValue().getTasks()).extracting(ProsessTaskGruppe.Entry::sekvens).containsExactly(1L, 2L);
         assertThat(tasks).allSatisfy(task -> {
             assertThat(task.getPropertyValue(FellesTaskProperties.KEY_FORESPOERSEL_UUID)).isEqualTo(FORESPØRSEL_UUID.toString());
             assertThat(task.getPropertyValue(FellesTaskProperties.KEY_FOERSTE_UTTAKSDATO)).isEqualTo(NY_DATO.toString());

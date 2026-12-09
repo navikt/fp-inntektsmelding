@@ -2,21 +2,19 @@ package no.nav.foreldrepenger.inntektsmelding.forespørsel.task;
 
 import java.time.LocalDate;
 import java.util.Comparator;
-import java.util.Set;
+import java.util.Optional;
 import java.util.UUID;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import no.nav.foreldrepenger.inntektsmelding.forespørsel.tjenester.ForespørselEndringHistorikkDto;
-
-import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.ForespørselStatus;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import no.nav.foreldrepenger.inntektsmelding.forespørsel.tjenester.ForespørselEndringHistorikkDto;
 import no.nav.foreldrepenger.inntektsmelding.forespørsel.tjenester.ForespørselTjeneste;
 import no.nav.foreldrepenger.inntektsmelding.integrasjoner.altinn.DialogportenTjeneste;
+import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.ForespørselStatus;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTask;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskData;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskHandler;
@@ -42,8 +40,8 @@ public class OppdaterDialogMedEndretFørsteUttaksdatoTask implements ProsessTask
 
     @Override
     public void doTask(ProsessTaskData prosessTaskData) {
-        prosessTaskData.validerProperties(Set.of(FellesTaskProperties.KEY_FOERSTE_UTTAKSDATO));
-        var førsteUttaksdato = LocalDate.parse(prosessTaskData.getPropertyValue(FellesTaskProperties.KEY_FOERSTE_UTTAKSDATO));
+        var førsteUttaksdato = Optional.ofNullable(prosessTaskData.getPropertyValue(FellesTaskProperties.KEY_FOERSTE_UTTAKSDATO)).map(LocalDate::parse)
+            .orElseThrow(() -> new IllegalStateException(FellesTaskProperties.KEY_FOERSTE_UTTAKSDATO));
         var forespørselUuid = UUID.fromString(prosessTaskData.getPropertyValue(FellesTaskProperties.KEY_FORESPOERSEL_UUID));
         var forespørsel = forespørselTjeneste.hentForespørsel(forespørselUuid);
         if (!førsteUttaksdato.equals(forespørsel.førsteUttaksdato())) {
