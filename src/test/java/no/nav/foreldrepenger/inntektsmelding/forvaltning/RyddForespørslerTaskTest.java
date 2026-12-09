@@ -99,8 +99,8 @@ class RyddForespørslerTaskTest {
         assertThat(masterTaskEntries).hasSize(1);
         var nesteMasterTask = masterTaskEntries.getFirst();
         assertThat(nesteMasterTask.task().getPropertyValue("fraId")).isEqualTo("50");
-        var subTaskSekvens = Integer.parseInt(subTaskEntries.getFirst().sekvens());
-        assertThat(Integer.parseInt(nesteMasterTask.sekvens())).isGreaterThan(subTaskSekvens);
+        var subTaskSekvens = subTaskEntries.getFirst().sekvens();
+        assertThat(nesteMasterTask.sekvens()).isGreaterThan(subTaskSekvens);
     }
 
     @Test
