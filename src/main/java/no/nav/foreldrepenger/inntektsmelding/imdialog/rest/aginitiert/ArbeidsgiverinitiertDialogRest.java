@@ -152,7 +152,7 @@ public class ArbeidsgiverinitiertDialogRest {
             infoOmSak.førsteUttaksdato(),
             Arbeidsgiver.fra(request.organisasjonsnummer().orgnr()),
             infoOmSak.skjæringstidspunkt());
-        return Response.ok(dto).build();
+        return dto.map(d -> Response.ok(d).build()).orElseGet(() -> Response.status(Response.Status.NOT_FOUND).build());
     }
 
     public record HentArbeidsgivereUregistrert(@Valid @NotNull PersonIdent fødselsnummer, @Valid @NotNull Ytelsetype ytelseType) {

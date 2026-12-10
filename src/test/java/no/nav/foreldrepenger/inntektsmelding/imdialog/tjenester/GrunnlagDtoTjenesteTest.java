@@ -3,6 +3,7 @@ package no.nav.foreldrepenger.inntektsmelding.imdialog.tjenester;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -662,7 +663,7 @@ class GrunnlagDtoTjenesteTest {
             ytelsetype,
             førsteUttaksdato,
             Arbeidsgiver.fra(orgnr),
-            skjæringstidspunkt);
+            skjæringstidspunkt).orElseThrow();
 
         // Assert
         assertThat(imDialogDto.person().aktørId()).isEqualTo(aktørId.getAktørId());
@@ -706,7 +707,7 @@ class GrunnlagDtoTjenesteTest {
             LocalDate.now(),// Act
             Arbeidsgiver.fra(orgnr), true)).thenReturn(new Inntektsopplysninger(BigDecimal.valueOf(52000), orgnr, List.of()));
 
-        var imDialogDto = grunnlagDtoTjeneste.lagArbeidsgiverinitiertUregistrertDialogDto(personIdent, ytelsetype, førsteUttaksdato, Arbeidsgiver.fra(orgnr), førsteUttaksdato);
+        var imDialogDto = grunnlagDtoTjeneste.lagArbeidsgiverinitiertUregistrertDialogDto(personIdent, ytelsetype, førsteUttaksdato, Arbeidsgiver.fra(orgnr), førsteUttaksdato).orElseThrow();
 
         // Assert
         assertThat(imDialogDto.person().aktørId()).isEqualTo(aktørId.getAktørId());
@@ -764,5 +765,28 @@ class GrunnlagDtoTjenesteTest {
         var ex = assertThrows(InntektsmeldingException.class, () -> grunnlagDtoTjeneste.lagArbeidsgiverinitiertUregistrertDialogDto(fødselsnummer, ytelsetype, førsteUttaksdato, arbeidsgiver, førsteUttaksdato));
 
         AssertionsForClassTypes.assertThat(ex.getFeilkode()).isEqualTo(InntektsmeldingException.LokalFeilKode.FINNES_I_AAREG.name());
+    }
+
+    @Test
+    void skal_returnere_tom_når_ingen_inntekt_arbeidsgiverinitiert_uregistrert() {
+        var fødselsnummer = new PersonIdent("11111111111");
+        var ytelsetype = Ytelsetype.FORELDREPENGER;
+        var førsteUttaksdato = LocalDate.now().minusMonths(1);
+        var orgnr = "999999999";
+        var aktørId = AktørId.fra("9999999999999");
+        var arbeidsgiver = Arbeidsgiver.fra(orgnr);
+
+        when(personTjeneste.hentPersonFraIdent(fødselsnummer, ytelsetype)).thenReturn(
+            new PersonInfo("Navn", null, "Navnesen", fødselsnummer, aktørId, LocalDate.now(), null, PersonInfo.Kjønn.KVINNE));
+        when(personTjeneste.hentPersonFraIdent(PersonIdent.fra(INNMELDER_UID), ytelsetype)).thenReturn(
+            new PersonInfo("Ine", null, "Sender", new PersonIdent(INNMELDER_UID), null, LocalDate.now(), "+4711111111", null));
+        when(forespørselBehandlingTjeneste.finnForespørslerForAktørId(aktørId, ytelsetype)).thenReturn(List.of());
+        when(arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, førsteUttaksdato.minusYears(1), førsteUttaksdato.plusYears(1))).thenReturn(List.of());
+        when(organisasjonTjeneste.finnOrganisasjon(arbeidsgiver)).thenReturn(new Organisasjon("Bedriften", orgnr));
+        when(inntektTjeneste.hentInntekt(any(), any(), any(), any(), anyBoolean())).thenReturn(new Inntektsopplysninger(null, orgnr, List.of()));
+
+        var resultat = grunnlagDtoTjeneste.lagArbeidsgiverinitiertUregistrertDialogDto(fødselsnummer, ytelsetype, førsteUttaksdato, arbeidsgiver, førsteUttaksdato);
+
+        assertThat(resultat).isEmpty();
     }
 }
