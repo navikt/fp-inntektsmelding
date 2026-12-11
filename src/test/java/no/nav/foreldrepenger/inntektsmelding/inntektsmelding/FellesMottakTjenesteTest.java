@@ -24,7 +24,6 @@ import no.nav.foreldrepenger.inntektsmelding.forespørsel.tjenester.Forespørsel
 import no.nav.foreldrepenger.inntektsmelding.forespørsel.tjenester.LukkeÅrsak;
 import no.nav.foreldrepenger.inntektsmelding.inntektsmelding.task.FerdigstillInntektsmeldingEtterNedetidTask;
 import no.nav.foreldrepenger.inntektsmelding.inntektsmelding.task.SendTilJoarkTask;
-import no.nav.vedtak.felles.prosesstask.api.TaskType;
 import no.nav.foreldrepenger.inntektsmelding.integrasjoner.person.AktørId;
 import no.nav.foreldrepenger.inntektsmelding.typer.domene.Arbeidsgiver;
 import no.nav.foreldrepenger.inntektsmelding.typer.domene.Saksnummer;
@@ -35,6 +34,7 @@ import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.NaturalytelseType;
 import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.Ytelsetype;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskData;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskTjeneste;
+import no.nav.vedtak.felles.prosesstask.api.TaskType;
 import no.nav.vedtak.konfig.Tid;
 
 @ExtendWith(MockitoExtension.class)
@@ -96,7 +96,7 @@ class FellesMottakTjenesteTest {
         // Arrange
         var imId = 123L;
         var forespørselUuid = UUID.randomUUID();
-        var saksnummer = Saksnummer.fra("SAK_123456");
+        var saksnummer = Saksnummer.fra("SAK123456");
         var inntektsmeldingDto = lagInntektsmeldingDto();
         var forespørselDto = ForespørselDto.builder()
             .uuid(forespørselUuid)

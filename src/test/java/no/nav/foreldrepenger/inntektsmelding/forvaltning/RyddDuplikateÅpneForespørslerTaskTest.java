@@ -97,8 +97,8 @@ class RyddDuplikateÅpneForespørslerTaskTest {
             .toList()).containsExactlyInAnyOrder("SAMME-SAK|999999999", "SAMME-SAK|888888888");
         assertThat(barn).allMatch(e -> "false".equals(e.task().getPropertyValue(RyddDuplikateÅpneForespørslerTask.DRY_RUN)));
         assertThat(fortsettelse).hasSize(1);
-        assertThat(Integer.parseInt(fortsettelse.getFirst().sekvens()))
-            .isGreaterThan(Integer.parseInt(barn.getFirst().sekvens()));
+        assertThat(fortsettelse.getFirst().sekvens())
+            .isGreaterThan(barn.getFirst().sekvens());
 
         var neste = fortsettelse.getFirst().task();
         assertThat(neste.getPropertyValue(RyddDuplikateÅpneForespørslerTask.FRA_OG_MED_ID)).isEqualTo("65");

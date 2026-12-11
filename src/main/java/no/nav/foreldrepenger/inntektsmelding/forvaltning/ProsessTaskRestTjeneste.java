@@ -7,8 +7,9 @@ import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
-import jakarta.ws.rs.BeanParam;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -33,14 +34,12 @@ import no.nav.foreldrepenger.inntektsmelding.server.tilgangsstyring.Tilgang;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskStatus;
 import no.nav.vedtak.felles.prosesstask.rest.app.ProsessTaskApplikasjonTjeneste;
 import no.nav.vedtak.felles.prosesstask.rest.dto.FeiletProsessTaskDataDto;
+import no.nav.vedtak.felles.prosesstask.rest.dto.FeiletProsessTaskStatusEnum;
 import no.nav.vedtak.felles.prosesstask.rest.dto.IkkeFerdigProsessTaskStatusEnum;
 import no.nav.vedtak.felles.prosesstask.rest.dto.ProsessTaskDataDto;
-import no.nav.vedtak.felles.prosesstask.rest.dto.ProsessTaskIdDto;
 import no.nav.vedtak.felles.prosesstask.rest.dto.ProsessTaskOpprettInputDto;
-import no.nav.vedtak.felles.prosesstask.rest.dto.ProsessTaskRestartInputDto;
 import no.nav.vedtak.felles.prosesstask.rest.dto.ProsessTaskRestartResultatDto;
 import no.nav.vedtak.felles.prosesstask.rest.dto.ProsessTaskRetryAllResultatDto;
-import no.nav.vedtak.felles.prosesstask.rest.dto.ProsessTaskSetFerdigInputDto;
 
 
 @AutentisertMedAzure
@@ -78,7 +77,7 @@ public class ProsessTaskRestTjeneste {
         @Parameter(description = "Informasjon for restart en eksisterende prosesstask") @Valid ProsessTaskOpprettInputDto inputDto) {
         sjekkAtKallerHarRollenDrift();
         // kjøres manuelt for å avhjelpe feilsituasjon, da er det veldig greit at det blir logget!
-        LOG.info("Oppretter prossess task av type {}", inputDto.getTaskType());
+        LOG.info("Oppretter prossess task av type {}", inputDto.taskType());
         return prosessTaskApplikasjonTjeneste.opprettTask(inputDto);
     }
 
@@ -94,12 +93,12 @@ public class ProsessTaskRestTjeneste {
     })
     @Tilgangskontrollert
     public ProsessTaskRestartResultatDto restartProsessTask(
-        @Parameter(description = "Informasjon for restart en eksisterende prosesstask") @Valid @BeanParam
-        ProsessTaskRestartInputDto restartInputDto) {
+        @Parameter(description = "Prosesstask-id for eksisterende prosesstask") @Valid @NotNull @Min(0) @Max(Long.MAX_VALUE) @PathParam("prosessTaskId") Long prosessTaskId,
+        @Parameter(description = "Nåværende status for prosesstasken") @Valid @PathParam("prosessTaskStatus") FeiletProsessTaskStatusEnum prosessTaskStatus) {
         sjekkAtKallerHarRollenDrift();
         // kjøres manuelt for å avhjelpe feilsituasjon, da er det veldig greit at det blir logget!
-        LOG.info("Restarter prossess task {}", restartInputDto.getProsessTaskId());
-        return prosessTaskApplikasjonTjeneste.flaggProsessTaskForRestart(restartInputDto.getProsessTaskId(), ProsessTaskStatus.valueOf(restartInputDto.getNaaVaaerendeStatus().name()));
+        LOG.info("Restarter prossess task {}", prosessTaskId);
+        return prosessTaskApplikasjonTjeneste.flaggProsessTaskForRestart(prosessTaskId, ProsessTaskStatus.valueOf(prosessTaskStatus.name()));
     }
 
     @POST
@@ -141,10 +140,9 @@ public class ProsessTaskRestTjeneste {
         @ApiResponse(responseCode = "400", description = "Feil input")
     })
     @Tilgangskontrollert
-    public Response finnFeiletProsessTask(
-        @NotNull @Parameter(description = "Prosesstask-id for feilet prosesstask") @Valid @BeanParam ProsessTaskIdDto prosessTaskIdDto) {
+    public Response finnFeiletProsessTask(@NotNull @Parameter(description = "Prosesstask-id for feilet prosesstask") @Valid @NotNull @Min(0) @Max(Long.MAX_VALUE) @PathParam("prosessTaskId") Long prosessTaskId) {
         sjekkAtKallerHarRollenDrift();
-        var resultat = prosessTaskApplikasjonTjeneste.finnFeiletProsessTask(prosessTaskIdDto.getProsessTaskId());
+        var resultat = prosessTaskApplikasjonTjeneste.finnFeiletProsessTask(prosessTaskId);
         if (resultat.isPresent()) {
             return Response.ok(resultat.get()).build();
         }
@@ -160,10 +158,10 @@ public class ProsessTaskRestTjeneste {
     })
     @Tilgangskontrollert
     public Response setFeiletProsessTaskFerdig(
-        @Parameter(description = "Prosesstask-id for feilet prosesstask") @NotNull @Valid @BeanParam ProsessTaskSetFerdigInputDto prosessTaskIdDto) {
+        @Parameter(description = "Prosesstask-id for feilet prosesstask") @Valid @NotNull @Min(0) @Max(Long.MAX_VALUE) @PathParam("prosessTaskId") Long prosessTaskId,
+        @Parameter(description = "Nåværende status for prosesstasken") @Valid @PathParam("prosessTaskStatus") IkkeFerdigProsessTaskStatusEnum prosessTaskStatus) {
         sjekkAtKallerHarRollenDrift();
-        prosessTaskApplikasjonTjeneste.setProsessTaskFerdig(prosessTaskIdDto.getProsessTaskId(),
-            mapIkkeFerdigTaskStatus(prosessTaskIdDto.getNaaVaaerendeStatus()));
+        prosessTaskApplikasjonTjeneste.setProsessTaskFerdig(prosessTaskId, mapIkkeFerdigTaskStatus(prosessTaskStatus));
         return Response.ok().build();
     }
 
@@ -172,8 +170,6 @@ public class ProsessTaskRestTjeneste {
             case FEILET -> ProsessTaskStatus.FEILET;
             case VENTER_SVAR -> ProsessTaskStatus.VENTER_SVAR;
             case KLAR -> ProsessTaskStatus.KLAR;
-            case SUSPENDERT -> ProsessTaskStatus.SUSPENDERT;
-            case VETO -> ProsessTaskStatus.VETO;
         };
     }
 

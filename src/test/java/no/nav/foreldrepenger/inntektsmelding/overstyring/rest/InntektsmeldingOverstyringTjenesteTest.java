@@ -5,8 +5,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import no.nav.vedtak.felles.prosesstask.api.TaskType;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -21,6 +19,7 @@ import no.nav.foreldrepenger.inntektsmelding.inntektsmelding.task.SendTilJoarkTa
 import no.nav.foreldrepenger.inntektsmelding.typer.domene.Saksnummer;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskData;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskTjeneste;
+import no.nav.vedtak.felles.prosesstask.api.TaskType;
 
 @ExtendWith(MockitoExtension.class)
 class InntektsmeldingOverstyringTjenesteTest {
@@ -40,7 +39,7 @@ class InntektsmeldingOverstyringTjenesteTest {
     @Test
     void skal_lagre_inntektsmelding_og_opprette_task_med_riktige_parametere() {
         var imDto = InntektsmeldingDto.builder().build();
-        var saksnummer = Saksnummer.fra("SAK_123");
+        var saksnummer = Saksnummer.fra("SAK123");
         var forventetImId = 42L;
 
         when(inntektsmeldingTjeneste.lagreOverstyrtInntektsmelding(any())).thenReturn(forventetImId);
@@ -53,7 +52,7 @@ class InntektsmeldingOverstyringTjenesteTest {
         var expectedTaskType = TaskType.forProsessTask(SendTilJoarkTask.class);
 
         var task = taskCaptor.getValue();
-        assertThat(task.getSaksnummer()).isEqualTo("SAK_123");
+        assertThat(task.getSaksnummer()).isEqualTo("SAK123");
         assertThat(task.getPropertyValue(SendTilJoarkTask.KEY_INNTEKTSMELDING_ID)).isEqualTo("42");
         assertThat(task.taskType()).isEqualTo(expectedTaskType);
     }
@@ -61,7 +60,7 @@ class InntektsmeldingOverstyringTjenesteTest {
     @Test
     void skal_sende_riktig_saksnummer_til_task() {
         var imDto = InntektsmeldingDto.builder().build();
-        var saksnummer = Saksnummer.fra("FAGSAK_999");
+        var saksnummer = Saksnummer.fra("FAGSAK999");
 
         when(inntektsmeldingTjeneste.lagreOverstyrtInntektsmelding(any())).thenReturn(1L);
 
@@ -69,13 +68,13 @@ class InntektsmeldingOverstyringTjenesteTest {
 
         verify(prosessTaskTjeneste).lagre(taskCaptor.capture());
 
-        assertThat(taskCaptor.getValue().getSaksnummer()).isEqualTo("FAGSAK_999");
+        assertThat(taskCaptor.getValue().getSaksnummer()).isEqualTo("FAGSAK999");
     }
 
     @Test
     void skal_bruke_returnert_inntektsmelding_id_fra_lagring() {
         var imDto = InntektsmeldingDto.builder().build();
-        var saksnummer = Saksnummer.fra("SAK_1");
+        var saksnummer = Saksnummer.fra("SAK1");
         var imId = 12345L;
 
         when(inntektsmeldingTjeneste.lagreOverstyrtInntektsmelding(any())).thenReturn(imId);
