@@ -13,6 +13,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import java.util.Comparator;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,6 +30,8 @@ import no.nav.foreldrepenger.inntektsmelding.server.exceptions.InntektsmeldingEx
 import no.nav.foreldrepenger.inntektsmelding.server.tilgangsstyring.Tilgang;
 import no.nav.foreldrepenger.inntektsmelding.typer.domene.Arbeidsgiver;
 import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.Ytelsetype;
+import no.nav.vedtak.feil.FeilDto;
+import no.nav.vedtak.log.mdc.MDCOperations;
 
 @AutentisertMedTokenX
 @RequestScoped
@@ -152,7 +155,15 @@ public class ArbeidsgiverinitiertDialogRest {
             infoOmSak.førsteUttaksdato(),
             Arbeidsgiver.fra(request.organisasjonsnummer().orgnr()),
             infoOmSak.skjæringstidspunkt());
-        return dto.map(d -> Response.ok(d).build()).orElseGet(() -> Response.status(Response.Status.NOT_FOUND).build());
+        return dto.map(d -> Response.ok(d).build()).orElseGet(ArbeidsgiverinitiertDialogRest::ikkeFunnetMedGenerellFeil);
+    }
+
+    private static Response ikkeFunnetMedGenerellFeil() {
+        var status = Response.Status.NOT_FOUND;
+        var callId = Optional.ofNullable(MDCOperations.getCallId()).orElseGet(MDCOperations::generateCallId);
+        return Response.status(status)
+            .entity(new FeilDto(status.getStatusCode(), "GENERELL", status.getReasonPhrase(), callId))
+            .build();
     }
 
     public record HentArbeidsgivereUregistrert(@Valid @NotNull PersonIdent fødselsnummer, @Valid @NotNull Ytelsetype ytelseType) {
