@@ -12,6 +12,9 @@ import java.util.stream.Collectors;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import no.nav.foreldrepenger.inntektsmelding.forespørsel.tjenester.ForespørselBehandlingTjeneste;
 import no.nav.foreldrepenger.inntektsmelding.forespørsel.tjenester.ForespørselDto;
 import no.nav.foreldrepenger.inntektsmelding.imdialog.rest.InntektsmeldingDialogDto;
@@ -40,6 +43,7 @@ import no.nav.vedtak.sikkerhet.kontekst.KontekstHolder;
 
 @ApplicationScoped
 public class GrunnlagDtoTjeneste {
+    private static final Logger LOG = LoggerFactory.getLogger(GrunnlagDtoTjeneste.class);
     private static final String UKJENT_NAVN = "Ukjent";
     private ForespørselBehandlingTjeneste forespørselBehandlingTjeneste;
     private PersonTjeneste personTjeneste;
@@ -136,8 +140,8 @@ public class GrunnlagDtoTjeneste {
             finnAnsettelsesperioder(personInfo.fødselsnummer(), arbeidsgiver, førsteFraværsdag));
     }
 
-    public InntektsmeldingDialogDto lagArbeidsgiverinitiertUregistrertDialogDto(PersonIdent fødselsnummer, Ytelsetype ytelsetype, LocalDate førsteUttaksdato, Arbeidsgiver arbeidsgiver,
-                                                                                LocalDate skjæringstidspunkt) {
+    public Optional<InntektsmeldingDialogDto> lagArbeidsgiverinitiertUregistrertDialogDto(PersonIdent fødselsnummer, Ytelsetype ytelsetype, LocalDate førsteUttaksdato, Arbeidsgiver arbeidsgiver,
+                                                                                          LocalDate skjæringstidspunkt) {
         var personInfo = finnPersoninfo(fødselsnummer, ytelsetype);
 
         var eksisterendeForespørselPåUttaksdato = finnForespørslerSisteTreÅr(ytelsetype, førsteUttaksdato, personInfo.aktørId()).stream()
@@ -152,7 +156,7 @@ public class GrunnlagDtoTjeneste {
             if (forespørsel.forespørselType().equals(ForespørselType.BESTILT_AV_FAGSYSTEM)) {
                 MetrikkerTjeneste.loggRedirectFraAGITilVanligForespørsel(forespørsel);
             }
-            return lagDialogDto(forespørsel.uuid());
+            return Optional.of(lagDialogDto(forespørsel.uuid()));
         }
         var finnesOrgnummerIAaReg = finnesOrgnummerIAaregPåPerson(fødselsnummer, arbeidsgiver.orgnr(), førsteUttaksdato);
         if (finnesOrgnummerIAaReg) {
@@ -168,10 +172,11 @@ public class GrunnlagDtoTjeneste {
             arbeidsgiver);
         if (inntektDtoer.månedsinntekter().isEmpty() ||
             inntektDtoer.månedsinntekter().stream().allMatch(i -> i.beløp() == null || i.beløp().compareTo(BigDecimal.ZERO) == 0))  {
-            throw new IllegalStateException("Det finnes ikke inntekter for denne søkeren hos dette orgaanisasjonsnummeret, ugyldig tilstand for uregistrert løype");
+            LOG.info("Det finnes ikke inntekter for denne søkeren hos dette organisasjonsnummeret, kan ikke opprette uregistrert inntektsmelding");
+            return Optional.empty();
         }
 
-        return new InntektsmeldingDialogDto(personDto,
+        return Optional.of(new InntektsmeldingDialogDto(personDto,
             organisasjonDto,
             innmelderDto,
             inntektDtoer,
@@ -180,7 +185,7 @@ public class GrunnlagDtoTjeneste {
             null,
             KodeverkMapper.mapForespørselStatus(ForespørselStatus.UNDER_BEHANDLING),
             førsteUttaksdato,
-            Collections.emptyList());
+            Collections.emptyList()));
     }
 
     private List<InntektsmeldingDialogDto.AnsettelsePeriodeDto> finnAnsettelsesperioder(PersonIdent fødselsnummer,

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -125,7 +126,7 @@ class ArbeidsgiverinitiertDialogRestTest {
         when(grunnlagDtoTjeneste.finnPersoninfo(IDENT, Ytelsetype.FORELDREPENGER)).thenReturn(personInfo);
         when(fpsakTjeneste.henterInfoOmSakIFagsystem(aktørId, Ytelsetype.FORELDREPENGER)).thenReturn(List.of(sak));
         when(grunnlagDtoTjeneste.lagArbeidsgiverinitiertUregistrertDialogDto(IDENT, Ytelsetype.FORELDREPENGER, DATO, ARBEIDSGIVER, DATO))
-            .thenReturn(dialog);
+            .thenReturn(Optional.of(dialog));
 
         var response = rest.hentOpplysningerUregistrert(uregistrertRequest());
 
