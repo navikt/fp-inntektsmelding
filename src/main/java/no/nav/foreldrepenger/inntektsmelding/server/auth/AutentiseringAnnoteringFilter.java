@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import jakarta.annotation.Priority;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.container.ContainerRequestContext;
@@ -27,6 +28,7 @@ import no.nav.vedtak.sikkerhet.kontekst.IdentType;
 import no.nav.vedtak.sikkerhet.kontekst.KontekstHolder;
 
 @Provider
+@ApplicationScoped
 @Priority(Priorities.AUTHENTICATION + 1) // Etter felles filter
 public class AutentiseringAnnoteringFilter implements ContainerRequestFilter {
 
