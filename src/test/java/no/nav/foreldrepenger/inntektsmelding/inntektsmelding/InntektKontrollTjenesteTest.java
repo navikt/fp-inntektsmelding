@@ -88,8 +88,8 @@ class InntektKontrollTjenesteTest {
     void sjekkInntektMotAInntekt_skal_returnere_godkjent_når_avvik_er_innenfor_akseptert_grense() {
         var forespørselDto = lagForespørselDtoMedSkjæringstidspunkt(UUID.randomUUID(), ForespørselStatus.UNDER_BEHANDLING);
         var inntektsmelding = lagInntektsmeldingDto(forespørselDto.førsteUttaksdato(), false);
-        // inntekt=45000, gjennomsnitt=45050 -> diff=50 -> ikke > 50 -> godkjent
-        var inntektsopplysninger = lagInntektsopplysninger(BigDecimal.valueOf(45050));
+        // inntekt=45000, gjennomsnitt=45010 -> diff=10 -> innenfor både gammel (50) og ny (10) grense -> godkjent
+        var inntektsopplysninger = lagInntektsopplysninger(BigDecimal.valueOf(45010));
 
         when(personTjeneste.hentPersonInfoFraAktørId(any(), any())).thenReturn(lagPersonInfo());
         when(fellesGrunnlagTjeneste.harJobbetHeleBeregningsperioden(any(), any(), any())).thenReturn(false);
@@ -98,6 +98,16 @@ class InntektKontrollTjenesteTest {
         var resultat = inntektKontrollTjeneste.sjekkInntektMotAInntekt(forespørselDto, inntektsmelding);
 
         assertThat(resultat).isInstanceOf(InntektKontrollResultat.Godkjent.class);
+    }
+
+    @Test
+    void akseptert_avvik_er_50_kroner_før_11_januar_2027() {
+        assertThat(InntektKontrollTjeneste.akseptertAvvik(LocalDate.of(2027, 1, 10))).isEqualByComparingTo("50");
+    }
+
+    @Test
+    void akseptert_avvik_er_10_kroner_fra_og_med_11_januar_2027() {
+        assertThat(InntektKontrollTjeneste.akseptertAvvik(LocalDate.of(2027, 1, 11))).isEqualByComparingTo("10");
     }
 
     @Test
@@ -120,7 +130,7 @@ class InntektKontrollTjenesteTest {
     void sjekkInntektMotAInntekt_skal_returnere_ulik_inntekt_når_avvik_er_utenfor_grense_uten_årsak() {
         var forespørselDto = lagForespørselDtoMedSkjæringstidspunkt(UUID.randomUUID(), ForespørselStatus.UNDER_BEHANDLING);
         var inntektsmelding = lagInntektsmeldingDto(forespørselDto.førsteUttaksdato(), false);
-        // inntekt=45000, gjennomsnitt=45051 -> diff=51 -> avvist
+        // inntekt=45000, gjennomsnitt=45051 -> diff=51 -> utenfor både gammel (50) og ny (10) grense -> avvist
         var inntektsopplysninger = lagInntektsopplysninger(BigDecimal.valueOf(45051));
 
         when(personTjeneste.hentPersonInfoFraAktørId(any(), any())).thenReturn(lagPersonInfo());
