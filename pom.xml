@@ -20,7 +20,7 @@
 
         <felles.version>7.10.4</felles.version>
         <prosesstask.version>6.0.0</prosesstask.version>
-        <fp-kontrakter.version>9.4.41</fp-kontrakter.version>
+        <fp-kontrakter.version>9.4.42</fp-kontrakter.version>
         <fp-graphql.version>1.1.0</fp-graphql.version>
     </properties>
 
