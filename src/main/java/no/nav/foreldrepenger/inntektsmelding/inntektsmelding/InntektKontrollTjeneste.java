@@ -35,6 +35,8 @@ import no.nav.vedtak.exception.TekniskException;
 public class InntektKontrollTjeneste {
     private static final Logger LOG = LoggerFactory.getLogger(InntektKontrollTjeneste.class);
     private static final BigDecimal AKSEPTERT_AVVIK = new BigDecimal("50");
+    private static final BigDecimal AKSEPTERT_AVVIK_FOM_11_JANUAR = new BigDecimal("10");
+    private static final LocalDate NY_AVVIKSGRENSE_FOM = LocalDate.of(2027, 1, 11);
 
     private InntektTjeneste inntektTjeneste;
     private PersonTjeneste personTjeneste;
@@ -63,7 +65,7 @@ public class InntektKontrollTjeneste {
     }
 
     private static boolean erOppgittInntektUgyldig(InntektsmeldingDto inntektsmelding, Inntektsopplysninger inntektFraAInntekt) {
-        return inntektFraAInntekt.gjennomsnitt().subtract(inntektsmelding.getMånedInntekt()).abs().compareTo(AKSEPTERT_AVVIK) > 0
+        return inntektFraAInntekt.gjennomsnitt().subtract(inntektsmelding.getMånedInntekt()).abs().compareTo(akseptertAvvik(LocalDate.now())) > 0
             && (inntektsmelding.getEndringAvInntektÅrsaker() == null || inntektsmelding.getEndringAvInntektÅrsaker().isEmpty());
     }
 
@@ -168,7 +170,7 @@ public class InntektKontrollTjeneste {
                 inntektsmelding.getEndringAvInntektÅrsaker(), forespørselUuid);
         } else {
             var likInntektMedDifferanseOgÅrsak =
-                gjennomsnittligInntekt.subtract(inntektFraIm).abs().compareTo(AKSEPTERT_AVVIK) == 0
+                gjennomsnittligInntekt.subtract(inntektFraIm).abs().compareTo(akseptertAvvik(LocalDate.now())) == 0
                     && inntektsmelding.getEndringAvInntektÅrsaker() != null && !inntektsmelding.getEndringAvInntektÅrsaker().isEmpty();
             if (likInntektMedDifferanseOgÅrsak) {
                 LOG.info(
@@ -176,10 +178,14 @@ public class InntektKontrollTjeneste {
                         + "Endringsårsak(er) oppgitt: {} for forespørselUuid {}",
                     inntektsmelding.getMånedInntekt(),
                     gjennomsnittligInntekt,
-                    AKSEPTERT_AVVIK,
+                    akseptertAvvik(LocalDate.now()),
                     inntektsmelding.getEndringAvInntektÅrsaker(),
                     forespørselUuid);
             }
         }
+    }
+
+    static BigDecimal akseptertAvvik(LocalDate dato) {
+        return dato.isBefore(NY_AVVIKSGRENSE_FOM) ? AKSEPTERT_AVVIK : AKSEPTERT_AVVIK_FOM_11_JANUAR;
     }
 }
