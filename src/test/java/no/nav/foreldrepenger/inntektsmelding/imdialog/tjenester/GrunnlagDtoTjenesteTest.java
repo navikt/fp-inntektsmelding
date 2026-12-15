@@ -386,6 +386,9 @@ class GrunnlagDtoTjenesteTest {
         when(forespørselBehandlingTjeneste.hentForespørsel(forespørsel.getUuid())).thenReturn(ForespørselDtoMapper.mapFraEntitet(forespørsel));
         when(organisasjonTjeneste.finnOrganisasjon(Arbeidsgiver.fra(orgnr))).thenReturn(new Organisasjon("Bedriften",
             orgnr));
+        // Ansatt både på skjæringstidspunktet til eksisterende forespørsel og på oppgitt fraværsdato
+        when(arbeidsforholdTjeneste.hentArbeidsforhold(any(), any(), any())).thenReturn(List.of(
+            new Arbeidsforhold(orgnr, new Arbeidsforhold.Ansettelsesperiode(eksFpFørsteUttaksdato.minusMonths(1), Tid.TIDENES_ENDE), ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD)));
         when(fellesGrunnlagTjeneste.harJobbetHeleBeregningsperioden(any(), any(), any())).thenReturn(true);
         when(inntektTjeneste.hentInntekt(aktørId,
             eksFpFørsteUttaksdato,
@@ -430,6 +433,9 @@ class GrunnlagDtoTjenesteTest {
             organisasjonsnummer));
         when(arbeidsforholdTjeneste.hentArbeidsforhold(any(), any())).thenReturn(List.of(
             new Arbeidsforhold(organisasjonsnummer, new Arbeidsforhold.Ansettelsesperiode(ansattfraDato1, Tid.TIDENES_ENDE), ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD)));
+        // Ansatt både på skjæringstidspunktet (første uttaksdato for nyansatt-forespørsel) og på oppgitt fraværsdato
+        when(arbeidsforholdTjeneste.hentArbeidsforhold(any(), any(), any())).thenReturn(List.of(
+            new Arbeidsforhold(organisasjonsnummer, new Arbeidsforhold.Ansettelsesperiode(ansattfraDato1, Tid.TIDENES_ENDE), ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD)));
         when(fellesGrunnlagTjeneste.harJobbetHeleBeregningsperioden(any(), any(), any())).thenReturn(true);
         when(inntektTjeneste.hentInntekt(aktørId,
             eksFpFørsteUttaksdato,
@@ -452,10 +458,10 @@ class GrunnlagDtoTjenesteTest {
     }
 
     @Test
-    void skal_velge_siste_forespørsel_med_uttaksdato_før_eller_lik_første_fraværsdag_når_flere_finnes_for_samme_orgnr() {
+    void skal_velge_siste_forespørsel_med_uttaksdato_før_eller_lik_fraværsdag_når_flere_finnes_for_samme_orgnr() {
         // Arrange: tre forespørsler på samme orgnr med økende førsteUttaksdato. Den siste (T3) ligger etter
-        // førsteFraværsdag og skal dermed filtreres bort av finnForespørslerSisteTreÅr. Av de to gjenværende (T1, T2)
-        // skal den med størst uttaksdato som fortsatt er <= førsteFraværsdag velges, altså T2.
+        // førsteFraværsdag og filtreres dermed bort. Av de to gjenværende (T1, T2) velges den med størst
+        // uttaksdato (T2), siden personen var ansatt både på skjæringstidspunktet til T2 og på fraværsdatoen.
         var fødselsnummer = new PersonIdent("11111111111");
         var ytelsetype = Ytelsetype.FORELDREPENGER;
         var orgnr = "999999999";
@@ -476,16 +482,18 @@ class GrunnlagDtoTjenesteTest {
             new PersonInfo("Ine", null, "Sender", new PersonIdent(INNMELDER_UID), null, LocalDate.now(), "+4711111111", PersonInfo.Kjønn.MANN));
         when(forespørselBehandlingTjeneste.finnForespørslerForAktørId(aktørId, ytelsetype)).thenReturn(
             List.of(ForespørselDtoMapper.mapFraEntitet(forespørsel1), ForespørselDtoMapper.mapFraEntitet(forespørsel2), ForespørselDtoMapper.mapFraEntitet(forespørsel3)));
-        when(forespørselBehandlingTjeneste.hentForespørsel(forespørsel3.getUuid())).thenReturn(ForespørselDtoMapper.mapFraEntitet(forespørsel3));
+        when(forespørselBehandlingTjeneste.hentForespørsel(forespørsel2.getUuid())).thenReturn(ForespørselDtoMapper.mapFraEntitet(forespørsel2));
         when(organisasjonTjeneste.finnOrganisasjon(Arbeidsgiver.fra(orgnr))).thenReturn(new Organisasjon("Bedriften", orgnr));
+        when(arbeidsforholdTjeneste.hentArbeidsforhold(any(), any(), any())).thenReturn(List.of(
+            new Arbeidsforhold(orgnr, new Arbeidsforhold.Ansettelsesperiode(t1, Tid.TIDENES_ENDE), ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD)));
         when(fellesGrunnlagTjeneste.harJobbetHeleBeregningsperioden(any(), any(), any())).thenReturn(true);
-        when(inntektTjeneste.hentInntekt(aktørId, t3, LocalDate.now(), Arbeidsgiver.fra(orgnr), true)).thenReturn(
+        when(inntektTjeneste.hentInntekt(aktørId, t2, LocalDate.now(), Arbeidsgiver.fra(orgnr), true)).thenReturn(
             new Inntektsopplysninger(BigDecimal.valueOf(52000), orgnr, List.of()));
 
         var imDialogDto = grunnlagDtoTjeneste.lagArbeidsgiverinitiertNyansattDialogDto(fødselsnummer, ytelsetype, førsteFraværsdag, Arbeidsgiver.fra(orgnr));
 
-        assertThat(imDialogDto.forespørselUuid()).isEqualTo(forespørsel3.getUuid());
-        assertThat(imDialogDto.førsteUttaksdato()).isEqualTo(t3);
+        assertThat(imDialogDto.forespørselUuid()).isEqualTo(forespørsel2.getUuid());
+        assertThat(imDialogDto.førsteUttaksdato()).isEqualTo(t2);
     }
 
     @Test
@@ -511,6 +519,8 @@ class GrunnlagDtoTjenesteTest {
             List.of(ForespørselDtoMapper.mapFraEntitet(forespørsel1), ForespørselDtoMapper.mapFraEntitet(forespørsel2)));
         when(forespørselBehandlingTjeneste.hentForespørsel(forespørsel2.getUuid())).thenReturn(ForespørselDtoMapper.mapFraEntitet(forespørsel2));
         when(organisasjonTjeneste.finnOrganisasjon(Arbeidsgiver.fra(orgnr))).thenReturn(new Organisasjon("Bedriften", orgnr));
+        when(arbeidsforholdTjeneste.hentArbeidsforhold(any(), any(), any())).thenReturn(List.of(
+            new Arbeidsforhold(orgnr, new Arbeidsforhold.Ansettelsesperiode(t1, Tid.TIDENES_ENDE), ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD)));
         when(fellesGrunnlagTjeneste.harJobbetHeleBeregningsperioden(any(), any(), any())).thenReturn(true);
         when(inntektTjeneste.hentInntekt(aktørId, førsteFraværsdag, LocalDate.now(), Arbeidsgiver.fra(orgnr), true)).thenReturn(
             new Inntektsopplysninger(BigDecimal.valueOf(52000), orgnr, List.of()));
@@ -525,7 +535,8 @@ class GrunnlagDtoTjenesteTest {
 
     @Test
     void skal_velge_forespørsel_når_uttaksdato_er_før_oppgitt_fraværsdag_for_samme_orgnr() {
-        // Arrange: én forespørsel har uttaksdato før oppgitt førsteFraværsdag og skal derfor velges.
+        // Arrange: én forespørsel har uttaksdato før oppgitt førsteFraværsdag og skal derfor velges, siden personen
+        // var ansatt både på skjæringstidspunktet til forespørselen og på fraværsdatoen.
         var fødselsnummer = new PersonIdent("11111111111");
         var ytelsetype = Ytelsetype.FORELDREPENGER;
         var orgnr = "999999999";
@@ -545,6 +556,8 @@ class GrunnlagDtoTjenesteTest {
             List.of(ForespørselDtoMapper.mapFraEntitet(forespørsel1)));
         when(forespørselBehandlingTjeneste.hentForespørsel(forespørsel1.getUuid())).thenReturn(ForespørselDtoMapper.mapFraEntitet(forespørsel1));
         when(organisasjonTjeneste.finnOrganisasjon(Arbeidsgiver.fra(orgnr))).thenReturn(new Organisasjon("Bedriften", orgnr));
+        when(arbeidsforholdTjeneste.hentArbeidsforhold(any(), any(), any())).thenReturn(List.of(
+            new Arbeidsforhold(orgnr, new Arbeidsforhold.Ansettelsesperiode(førsteUttaksdato.minusYears(1), Tid.TIDENES_ENDE), ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD)));
         when(fellesGrunnlagTjeneste.harJobbetHeleBeregningsperioden(any(), any(), any())).thenReturn(true);
         when(inntektTjeneste.hentInntekt(aktørId, førsteUttaksdato, LocalDate.now(), Arbeidsgiver.fra(orgnr), true)).thenReturn(
             new Inntektsopplysninger(BigDecimal.valueOf(52000), orgnr, List.of()));
@@ -558,16 +571,17 @@ class GrunnlagDtoTjenesteTest {
     }
 
     @Test
-    void skal_lage_ny_dialog_når_alle_eksisterende_forespørsler_for_orgnr_har_uttaksdato_etter_første_fraværsdag() {
-        // Arrange: begge eksisterende forespørsler har uttaksdato etter oppgitt førsteFraværsdag, og skal dermed
-        // filtreres bort - ingen "bøtte" matcher, så vi skal opprette en ny dialog i stedet for å rute til en av dem.
+    void skal_lage_ny_dialog_når_personen_ikke_var_ansatt_på_stp_til_siste_forespørsel() {
+        // Arrange: det finnes to forespørsler på samme orgnr med uttaksdato før fraværsdatoen, men personen var ikke
+        // ansatt hos arbeidsgiveren på skjæringstidspunktet til siste forespørsel. Det er dermed en reell
+        // nyansettelse, og det skal opprettes en ny dialog i stedet for å rute til en av de eksisterende forespørslene.
         var fødselsnummer = new PersonIdent("11111111111");
         var ytelsetype = Ytelsetype.FORELDREPENGER;
         var organisasjonsnummer = "999999999";
         var aktørId = AktørId.fra("9999999999999");
         var førsteFraværsdag = LocalDate.now();
-        var t1 = førsteFraværsdag.plusMonths(19);
-        var t2 = førsteFraværsdag.plusMonths(20);
+        var t1 = førsteFraværsdag.minusMonths(19);
+        var t2 = førsteFraværsdag.minusMonths(1);
 
         var forespørsel1 = new ForespørselEntitet(organisasjonsnummer, t1, new AktørIdEntitet(aktørId.getAktørId()), ytelsetype, "123", t1, ForespørselType.BESTILT_AV_FAGSYSTEM);
         var forespørsel2 = new ForespørselEntitet(organisasjonsnummer, t2, new AktørIdEntitet(aktørId.getAktørId()), ytelsetype, "123", t2, ForespørselType.BESTILT_AV_FAGSYSTEM);
@@ -580,6 +594,7 @@ class GrunnlagDtoTjenesteTest {
             List.of(ForespørselDtoMapper.mapFraEntitet(forespørsel1), ForespørselDtoMapper.mapFraEntitet(forespørsel2)));
         when(organisasjonTjeneste.finnOrganisasjon(Arbeidsgiver.fra(organisasjonsnummer))).thenReturn(new Organisasjon("Bedriften", organisasjonsnummer));
         when(arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, førsteFraværsdag)).thenReturn(List.of());
+        when(arbeidsforholdTjeneste.hentArbeidsforhold(any(), any(), any())).thenReturn(List.of());
 
         var imDialogDto = grunnlagDtoTjeneste.lagArbeidsgiverinitiertNyansattDialogDto(fødselsnummer, ytelsetype, førsteFraværsdag, Arbeidsgiver.fra(organisasjonsnummer));
 
@@ -588,10 +603,42 @@ class GrunnlagDtoTjenesteTest {
     }
 
     @Test
+    void skal_lage_ny_dialog_når_ansettelsen_var_slutt_før_fraværsdato_selv_om_ansatt_på_stp() {
+        // Arrange: det finnes en forespørsel på samme orgnr, og personen var ansatt på skjæringstidspunktet til
+        // forespørselen, men ansettelsesforholdet var slutt før oppgitt førsteFraværsdag. Da er det ikke noe å rute
+        // til, og det opprettes en ny dialog.
+        var fødselsnummer = new PersonIdent("11111111111");
+        var ytelsetype = Ytelsetype.FORELDREPENGER;
+        var orgnr = "999999999";
+        var aktørId = AktørId.fra("9999999999999");
+        var stpEksisterende = LocalDate.now().minusYears(1);
+        var førsteFraværsdag = LocalDate.now();
+
+        var forespørsel = new ForespørselEntitet(orgnr, stpEksisterende, new AktørIdEntitet(aktørId.getAktørId()), ytelsetype, "123", stpEksisterende, ForespørselType.BESTILT_AV_FAGSYSTEM);
+        var personInfo = new PersonInfo("Navn", null, "Navnesen", fødselsnummer, new no.nav.foreldrepenger.inntektsmelding.integrasjoner.person.AktørId(aktørId.getAktørId()), LocalDate.now(), null, null);
+
+        when(personTjeneste.hentPersonFraIdent(fødselsnummer, ytelsetype)).thenReturn(personInfo);
+        when(personTjeneste.hentPersonFraIdent(PersonIdent.fra(INNMELDER_UID), ytelsetype)).thenReturn(
+            new PersonInfo("Ine", null, "Sender", new PersonIdent(INNMELDER_UID), null, LocalDate.now(), "+4711111111", null));
+        when(forespørselBehandlingTjeneste.finnForespørslerForAktørId(aktørId, ytelsetype)).thenReturn(List.of(ForespørselDtoMapper.mapFraEntitet(forespørsel)));
+        when(organisasjonTjeneste.finnOrganisasjon(Arbeidsgiver.fra(orgnr))).thenReturn(new Organisasjon("Bedriften", orgnr));
+        // Ansatt på stp, men ansettelsen sluttet før fraværsdato
+        when(arbeidsforholdTjeneste.hentArbeidsforhold(any(), any(), any())).thenReturn(List.of(
+            new Arbeidsforhold(orgnr, new Arbeidsforhold.Ansettelsesperiode(stpEksisterende.minusMonths(6), stpEksisterende.plusMonths(1)), ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD)));
+        when(arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, førsteFraværsdag)).thenReturn(List.of(
+            new Arbeidsforhold(orgnr, new Arbeidsforhold.Ansettelsesperiode(førsteFraværsdag.minusDays(10), Tid.TIDENES_ENDE), ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD)));
+
+        var imDialogDto = grunnlagDtoTjeneste.lagArbeidsgiverinitiertNyansattDialogDto(fødselsnummer, ytelsetype, førsteFraværsdag, Arbeidsgiver.fra(orgnr));
+
+        assertThat(imDialogDto.forespørselUuid()).isNull();
+        assertThat(imDialogDto.førsteUttaksdato()).isEqualTo(førsteFraværsdag);
+    }
+
+    @Test
     void skal_lage_ny_dialog_når_forespørsel_for_samme_arbeidsgiver_ikke_matcher_første_fraværsdag() {
-        // Arrange: forespørsel 1 (ag1, 2025) og forespørsel 2 (ag2, 2026) - ett år mellom. Det kommer inn en
-        // nyansatt agi for ag2 (altså siste arbeidsgiver) med førsteFraværsdag FØR forespørsel 2 sin
-        // førsteUttaksdato. Siden forespørsel 1 tilhører en annen arbeidsgiver er det ikke match
+        // Arrange: forespørsel 1 (ag1) og forespørsel 2 (ag2). Det kommer inn en nyansatt agi for ag2 med
+        // førsteFraværsdag FØR forespørsel 2 sin førsteUttaksdato. Forespørsel 2 filtreres dermed bort, og
+        // forespørsel 1 tilhører en annen arbeidsgiver og er ikke relevant.
         // Forventet resultat: ingen eksisterende forespørsel matcher for ag2, og det opprettes en ny dialog.
         var fødselsnummer = new PersonIdent("11111111111");
         var ytelsetype = Ytelsetype.FORELDREPENGER;
@@ -618,6 +665,33 @@ class GrunnlagDtoTjenesteTest {
 
         assertThat(imDialogDto.forespørselUuid()).isNull();
         assertThat(imDialogDto.arbeidsgiver().organisasjonNummer()).isEqualTo(orgnrAg2);
+        assertThat(imDialogDto.førsteUttaksdato()).isEqualTo(førsteFraværsdag);
+    }
+
+    @Test
+    void skal_lage_ny_dialog_når_siste_forespørsel_er_eldre_enn_tre_og_et_halvt_år() {
+        // Arrange: det finnes en forespørsel på samme orgnr, men den er eldre enn 3,5 år og skal ikke vurderes for
+        // ruting. Det opprettes en ny dialog selv om personen var ansatt både på stp og fraværsdato.
+        var fødselsnummer = new PersonIdent("11111111111");
+        var ytelsetype = Ytelsetype.FORELDREPENGER;
+        var orgnr = "999999999";
+        var aktørId = AktørId.fra("9999999999999");
+        var stpEksisterende = LocalDate.now().minusYears(4);
+        var førsteFraværsdag = LocalDate.now();
+
+        var forespørsel = new ForespørselEntitet(orgnr, stpEksisterende, new AktørIdEntitet(aktørId.getAktørId()), ytelsetype, "123", stpEksisterende, ForespørselType.BESTILT_AV_FAGSYSTEM);
+        var personInfo = new PersonInfo("Navn", null, "Navnesen", fødselsnummer, new no.nav.foreldrepenger.inntektsmelding.integrasjoner.person.AktørId(aktørId.getAktørId()), LocalDate.now(), null, null);
+
+        when(personTjeneste.hentPersonFraIdent(fødselsnummer, ytelsetype)).thenReturn(personInfo);
+        when(personTjeneste.hentPersonFraIdent(PersonIdent.fra(INNMELDER_UID), ytelsetype)).thenReturn(
+            new PersonInfo("Ine", null, "Sender", new PersonIdent(INNMELDER_UID), null, LocalDate.now(), "+4711111111", null));
+        when(forespørselBehandlingTjeneste.finnForespørslerForAktørId(aktørId, ytelsetype)).thenReturn(List.of(ForespørselDtoMapper.mapFraEntitet(forespørsel)));
+        when(organisasjonTjeneste.finnOrganisasjon(Arbeidsgiver.fra(orgnr))).thenReturn(new Organisasjon("Bedriften", orgnr));
+        when(arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, førsteFraværsdag)).thenReturn(List.of());
+
+        var imDialogDto = grunnlagDtoTjeneste.lagArbeidsgiverinitiertNyansattDialogDto(fødselsnummer, ytelsetype, førsteFraværsdag, Arbeidsgiver.fra(orgnr));
+
+        assertThat(imDialogDto.forespørselUuid()).isNull();
         assertThat(imDialogDto.førsteUttaksdato()).isEqualTo(førsteFraværsdag);
     }
 
