@@ -1,7 +1,9 @@
 package no.nav.foreldrepenger.inntektsmelding.imapi.rest.inntektsmelding;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -40,7 +42,7 @@ import no.nav.foreldrepenger.inntektsmelding.integrasjoner.person.PersonTjeneste
 import no.nav.foreldrepenger.inntektsmelding.server.auth.api.AutentisertMedAzure;
 import no.nav.foreldrepenger.inntektsmelding.server.auth.api.Tilgangskontrollert;
 import no.nav.foreldrepenger.inntektsmelding.server.tilgangsstyring.Tilgang;
-import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.InntektsmeldingApiStatus;
+import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.InntektsmeldingStatus;
 import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.Ytelsetype;
 import no.nav.foreldrepenger.inntektsmelding.typer.lager.AktørIdEntitet;
 import no.nav.vedtak.feil.Feilkode;
@@ -139,7 +141,7 @@ public class InntektsmeldingApiRest {
             var ytelseType = Optional.ofNullable(filterRequest.ytelseType())
                 .map(InntektsmeldingApiRest::mapYtelseType)
                 .orElse(null);
-            var status = Optional.ofNullable(filterRequest.status())
+            var statuser = Optional.ofNullable(filterRequest.status())
                 .map(InntektsmeldingApiRest::mapStatus)
                 .orElse(null);
 
@@ -150,7 +152,7 @@ public class InntektsmeldingApiRest {
                 filterRequest.fom(),
                 filterRequest.tom(),
                 filterRequest.fraLoepenr(),
-                status);
+                statuser);
             var aktørIder = inntektsmeldinger.stream().map(InntektsmeldingDto::getAktørId).collect(Collectors.toSet());
             var aktørIdPersonIdentMap = personTjeneste.finnPersonIdentForAktørIdBolk(aktørIder);
             responsListe = inntektsmeldinger.stream()
@@ -161,11 +163,12 @@ public class InntektsmeldingApiRest {
         return Response.ok(responsListe).build();
     }
 
-    private static InntektsmeldingApiStatus mapStatus(InntektsmeldingApiStatusDto inntektsmeldingStatusDto) {
+    /* Konsumentene ser kun MOTTATT, mens vi internt skiller mellom UTDATERT og VENTER_VURDERING */
+    private static Set<InntektsmeldingStatus> mapStatus(InntektsmeldingApiStatusDto inntektsmeldingStatusDto) {
         return switch (inntektsmeldingStatusDto) {
-            case GODKJENT -> InntektsmeldingApiStatus.GODKJENT;
-            case AVVIST -> InntektsmeldingApiStatus.AVVIST;
-            case MOTTATT -> InntektsmeldingApiStatus.MOTTATT;
+            case GODKJENT -> EnumSet.of(InntektsmeldingStatus.GODKJENT);
+            case AVVIST -> EnumSet.of(InntektsmeldingStatus.AVVIST);
+            case MOTTATT -> EnumSet.of(InntektsmeldingStatus.UTDATERT, InntektsmeldingStatus.VENTER_VURDERING);
         };
     }
 

@@ -45,7 +45,6 @@ import no.nav.foreldrepenger.inntektsmelding.integrasjoner.person.PersonIdent;
 import no.nav.foreldrepenger.inntektsmelding.integrasjoner.person.PersonTjeneste;
 import no.nav.foreldrepenger.inntektsmelding.server.tilgangsstyring.Tilgang;
 import no.nav.foreldrepenger.inntektsmelding.typer.domene.Arbeidsgiver;
-import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.InntektsmeldingApiStatus;
 import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.Ytelsetype;
 import no.nav.foreldrepenger.inntektsmelding.typer.lager.AktørIdEntitet;
 
@@ -233,7 +232,7 @@ class InntektsmeldingApiRestTest {
         var dto = lagInntektsmeldingDto(null);
         var response = lagHentResponse(UUID.randomUUID());
         when(inntektsmeldingTjeneste.hentInntektsmeldingerFraFilter(
-            ORGNR, new AktørIdEntitet(AKTØR_ID), Ytelsetype.FORELDREPENGER, fom, tom, 1L, InntektsmeldingApiStatus.GODKJENT))
+            ORGNR, new AktørIdEntitet(AKTØR_ID), Ytelsetype.FORELDREPENGER, fom, tom, 1L, Set.of(InntektsmeldingStatus.GODKJENT)))
             .thenReturn(List.of(dto));
         when(personTjeneste.finnPersonIdentForAktørIdBolk(Set.of(AKTØR_ID_OBJ)))
             .thenReturn(Map.of(AKTØR_ID_OBJ, PERSON_IDENT));
@@ -264,7 +263,8 @@ class InntektsmeldingApiRestTest {
         var dto = lagInntektsmeldingDto(InntektsmeldingStatus.VENTER_VURDERING);
         var response = lagHentResponse(UUID.randomUUID());
         when(inntektsmeldingTjeneste.hentInntektsmeldingerFraFilter(
-            ORGNR, new AktørIdEntitet(AKTØR_ID), Ytelsetype.FORELDREPENGER, fom, tom, 1L, InntektsmeldingApiStatus.MOTTATT))
+            ORGNR, new AktørIdEntitet(AKTØR_ID), Ytelsetype.FORELDREPENGER, fom, tom, 1L,
+            Set.of(InntektsmeldingStatus.UTDATERT, InntektsmeldingStatus.VENTER_VURDERING)))
             .thenReturn(List.of(dto));
         when(personTjeneste.finnPersonIdentForAktørIdBolk(Set.of(AKTØR_ID_OBJ)))
             .thenReturn(Map.of(AKTØR_ID_OBJ, PERSON_IDENT));
