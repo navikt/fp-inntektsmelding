@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import jakarta.enterprise.context.Dependent;
@@ -17,7 +18,6 @@ import org.slf4j.LoggerFactory;
 
 import no.nav.foreldrepenger.inntektsmelding.forespørsel.lager.ForespørselEntitet;
 import no.nav.foreldrepenger.inntektsmelding.typer.domene.Arbeidsgiver;
-import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.InntektsmeldingApiStatus;
 import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.InntektsmeldingStatus;
 import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.Kildesystem;
 import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.Ytelsetype;
@@ -89,7 +89,7 @@ public class InntektsmeldingRepository {
                                                                        LocalDate fom,
                                                                        LocalDate tom,
                                                                        Long fraLoepenr,
-                                                                       InntektsmeldingApiStatus status) {
+                                                                       Set<InntektsmeldingStatus> statuser) {
         var cb = entityManager.getCriteriaBuilder();
         var cq = cb.createQuery(InntektsmeldingEntitet.class);
         var root = cq.from(InntektsmeldingEntitet.class);
@@ -117,12 +117,8 @@ public class InntektsmeldingRepository {
         if (fraLoepenr != null) {
             predicates.add(cb.greaterThan(root.get("løpenummer"), fraLoepenr));
         }
-        if (status != null) {
-            /*Håndterer at vi har andre statuser internt enn ut mot konsumenter. Mottatt status kan enten være utdatert eller venter vurdering i vår database*/
-            if (status == InntektsmeldingApiStatus.MOTTATT) {
-                predicates.add(root.get("status").in(List.of(InntektsmeldingStatus.UTDATERT, InntektsmeldingStatus.VENTER_VURDERING)));
-            }
-            predicates.add(cb.equal(root.get("status"), status));
+        if (statuser != null && !statuser.isEmpty()) {
+            predicates.add(root.get("status").in(statuser));
         }
         cq.where(predicates.toArray(new Predicate[0]));
 

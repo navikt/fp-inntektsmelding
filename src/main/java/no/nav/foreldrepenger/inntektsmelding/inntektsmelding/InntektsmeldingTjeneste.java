@@ -15,7 +15,6 @@ import no.nav.foreldrepenger.inntektsmelding.forespørsel.lager.ForespørselRepo
 import no.nav.foreldrepenger.inntektsmelding.forespørsel.tjenester.ForespørselBehandlingTjeneste;
 import no.nav.foreldrepenger.inntektsmelding.inntektsmelding.lager.InntektsmeldingRepository;
 import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.InntektsmeldingStatus;
-import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.InntektsmeldingApiStatus;
 import no.nav.foreldrepenger.inntektsmelding.typer.kodeverk.Ytelsetype;
 import no.nav.foreldrepenger.inntektsmelding.typer.lager.AktørIdEntitet;
 
@@ -94,8 +93,8 @@ public class InntektsmeldingTjeneste {
                                                                    LocalDate fom,
                                                                    LocalDate tom,
                                                                    Long fraLoepenr,
-                                                                   InntektsmeldingApiStatus status) {
-        return inntektsmeldingRepository.hentInntektsmeldingerFraFilter(orgnr, aktørId, ytelseType, fom, tom, fraLoepenr, status)
+                                                                   Set<InntektsmeldingStatus> statuser) {
+        return inntektsmeldingRepository.hentInntektsmeldingerFraFilter(orgnr, aktørId, ytelseType, fom, tom, fraLoepenr, statuser)
             .stream()
             .map(InntektsmeldingDtoMapper::mapFraEntitet)
             .toList();

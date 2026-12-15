@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.Set;
 
 import jakarta.persistence.OptimisticLockException;
 
@@ -582,6 +583,27 @@ class InntektsmeldingRepositoryTest extends EntityManagerAwareTest {
 
         assertThat(resultat).hasSize(1);
         assertThat(resultat.getFirst().getKildesystem()).isNotEqualTo(Kildesystem.FPSAK);
+    }
+
+    @Test
+    void skal_filtrere_på_statuser() {
+        var orgnr = "999999999";
+        lagreInntektsmeldingMedStatus(orgnr, InntektsmeldingStatus.GODKJENT);
+        lagreInntektsmeldingMedStatus(orgnr, InntektsmeldingStatus.AVVIST);
+        lagreInntektsmeldingMedStatus(orgnr, InntektsmeldingStatus.VENTER_VURDERING);
+        lagreInntektsmeldingMedStatus(orgnr, InntektsmeldingStatus.UTDATERT);
+
+        var resultat = inntektsmeldingRepository.hentInntektsmeldingerFraFilter(orgnr, null, null, null, null, null,
+            Set.of(InntektsmeldingStatus.UTDATERT, InntektsmeldingStatus.VENTER_VURDERING));
+
+        assertThat(resultat).extracting(InntektsmeldingEntitet::getStatus)
+            .containsExactlyInAnyOrder(InntektsmeldingStatus.UTDATERT, InntektsmeldingStatus.VENTER_VURDERING);
+    }
+
+    private void lagreInntektsmeldingMedStatus(String orgnr, InntektsmeldingStatus status) {
+        var entitet = lagInntektsmeldingEntitet(orgnr, Ytelsetype.FORELDREPENGER, LocalDateTime.now());
+        entitet.setInntektsmeldingStatus(status);
+        inntektsmeldingRepository.lagreInntektsmelding(entitet);
     }
 
     private void lagreInntektsmelding(String aktørId, String orgnr, Ytelsetype ytelsetype) {
