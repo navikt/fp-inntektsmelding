@@ -1,17 +1,10 @@
 package no.nav.foreldrepenger.inntektsmelding.server.app.forvaltning;
 
-
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
 
 import jakarta.ws.rs.ApplicationPath;
-
-import org.glassfish.jersey.server.ResourceConfig;
-import org.glassfish.jersey.server.ServerProperties;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import jakarta.ws.rs.core.Application;
 
 import no.nav.foreldrepenger.inntektsmelding.forvaltning.DialogportenForvaltningRestTjeneste;
 import no.nav.foreldrepenger.inntektsmelding.forvaltning.ForespørselForvaltningRestTjeneste;
@@ -26,39 +19,33 @@ import no.nav.vedtak.server.rest.ForvaltningAuthorizationFilter;
 import no.nav.vedtak.server.rest.FpRestJacksonFeature;
 
 @ApplicationPath(ForvaltningApiConfig.API_URI)
-public class ForvaltningApiConfig extends ResourceConfig {
+public class ForvaltningApiConfig extends Application {
 
-    private static final Logger LOG = LoggerFactory.getLogger(ForvaltningApiConfig.class);
     public static final String API_URI = "/forvaltning/api";
     private static final Environment ENV = Environment.current();
 
     public ForvaltningApiConfig() {
-        LOG.info("Initialiserer: {}", API_URI);
-        register(AuthenticationFilter.class);
-        register(FpRestJacksonFeature.class);
-        // Sikkerhet - lokal autentisering - kan antagelig saneres gitt import av abac/BeskyttetRessurs
-        register(AutentiseringAnnoteringFilter.class);
-        register(ForvaltningAuthorizationFilter.class);
-        registerOpenApi();
-
-        // REST
-        registerClasses(getApplicationClasses());
-
-        setProperties(getApplicationProperties());
-        LOG.info("Ferdig med initialisering av {}", API_URI);
-    }
-
-    private void registerOpenApi() {
         var contextPath = ENV.getProperty("context.path", "/fpinntektsmelding");
         OpenApiUtils.setupOpenApi("FP-inntektsmelding - Forvaltning", contextPath, getApplicationClasses(), this);
-        register(OpenApiRest.class);
+    }
+
+    @Override
+    public Set<Class<?>> getClasses() {
+        var classes = new HashSet<>(getApplicationClasses());
+        classes.add(AuthenticationFilter.class);
+        classes.add(FpRestJacksonFeature.class);
+        // Sikkerhet - lokal autentisering - kan antagelig saneres gitt import av abac/BeskyttetRessurs
+        classes.add(AutentiseringAnnoteringFilter.class);
+        classes.add(ForvaltningAuthorizationFilter.class);
+        classes.add(OpenApiRest.class);
+        return Set.copyOf(classes);
     }
 
     private Set<Class<?>> getApplicationClasses() {
         var classes = new HashSet<Class<?>>();
         classes.add(ProsessTaskRestTjeneste.class);
         classes.add(ForespørselForvaltningRestTjeneste.class);
-        if (!Environment.current().isProd() ) {
+        if (!Environment.current().isProd()) {
             // kun skal være tilgjengelig i dev for testing
             classes.add(DialogportenForvaltningRestTjeneste.class);
         }
@@ -66,14 +53,6 @@ public class ForvaltningApiConfig extends ResourceConfig {
             classes.add(ForespørselVtpRest.class);
         }
         return classes;
-    }
-
-    private Map<String, Object> getApplicationProperties() {
-        Map<String, Object> properties = new HashMap<>();
-        // Ref Jersey doc
-        properties.put(ServerProperties.BV_SEND_ERROR_IN_RESPONSE, true);
-        properties.put(ServerProperties.PROCESSING_RESPONSE_ERRORS_ENABLED, true);
-        return properties;
     }
 
 }
