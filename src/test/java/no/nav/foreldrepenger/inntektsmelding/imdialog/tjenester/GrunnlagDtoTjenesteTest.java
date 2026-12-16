@@ -740,52 +740,6 @@ class GrunnlagDtoTjenesteTest {
     }
 
     @Test
-    void skal_kaste_feil_når_ingen_forespørsel_og_ikke_ansatt_på_fraværsdato() {
-        // Arrange: det finnes ingen forespørsel på orgnummeret, og personen er ikke ansatt hos arbeidsgiveren på
-        // oppgitt fraværsdato. Da er verken ruting eller nyansatt-innsending mulig, og vi kaster feil.
-        var fødselsnummer = new PersonIdent("11111111111");
-        var ytelsetype = Ytelsetype.FORELDREPENGER;
-        var orgnr = "999999999";
-        var aktørId = AktørId.fra("9999999999999");
-        var førsteFraværsdag = LocalDate.now();
-        var personInfo = new PersonInfo("Navn", null, "Navnesen", fødselsnummer, new no.nav.foreldrepenger.inntektsmelding.integrasjoner.person.AktørId(aktørId.getAktørId()), LocalDate.now(), null, null);
-
-        when(personTjeneste.hentPersonFraIdent(fødselsnummer, ytelsetype)).thenReturn(personInfo);
-        when(forespørselBehandlingTjeneste.finnForespørslerForAktørId(aktørId, ytelsetype)).thenReturn(List.of());
-        when(arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, førsteFraværsdag)).thenReturn(List.of());
-
-        var ex = assertThrows(InntektsmeldingException.class,
-            () -> grunnlagDtoTjeneste.lagArbeidsgiverinitiertNyansattDialogDto(fødselsnummer, ytelsetype, førsteFraværsdag, Arbeidsgiver.fra(orgnr)));
-
-        AssertionsForClassTypes.assertThat(ex.getFeilkode()).isEqualTo(InntektsmeldingException.LokalFeilKode.IKKE_ANSATT_PÅ_FRAVÆRSDATO.name());
-    }
-
-    @Test
-    void skal_kaste_feil_når_ikke_ansatt_på_stp_eller_fraværsdato_selv_om_forespørsel_finnes() {
-        // Arrange: det finnes en forespørsel på orgnummeret, men personen var verken ansatt på skjæringstidspunktet
-        // til forespørselen eller på oppgitt fraværsdato. Da er det ingenting å rute til, og nyansatt er ikke
-        // tillatt - vi kaster feil.
-        var fødselsnummer = new PersonIdent("11111111111");
-        var ytelsetype = Ytelsetype.FORELDREPENGER;
-        var orgnr = "999999999";
-        var aktørId = AktørId.fra("9999999999999");
-        var stpEksisterende = LocalDate.now().minusMonths(2);
-        var førsteFraværsdag = LocalDate.now();
-
-        var forespørsel = new ForespørselEntitet(orgnr, stpEksisterende, new AktørIdEntitet(aktørId.getAktørId()), ytelsetype, "123", stpEksisterende, ForespørselType.BESTILT_AV_FAGSYSTEM);
-        var personInfo = new PersonInfo("Navn", null, "Navnesen", fødselsnummer, new no.nav.foreldrepenger.inntektsmelding.integrasjoner.person.AktørId(aktørId.getAktørId()), LocalDate.now(), null, null);
-
-        when(personTjeneste.hentPersonFraIdent(fødselsnummer, ytelsetype)).thenReturn(personInfo);
-        when(forespørselBehandlingTjeneste.finnForespørslerForAktørId(aktørId, ytelsetype)).thenReturn(List.of(ForespørselDtoMapper.mapFraEntitet(forespørsel)));
-        when(arbeidsforholdTjeneste.hentArbeidsforhold(any(), any(), any())).thenReturn(List.of());
-
-        var ex = assertThrows(InntektsmeldingException.class,
-            () -> grunnlagDtoTjeneste.lagArbeidsgiverinitiertNyansattDialogDto(fødselsnummer, ytelsetype, førsteFraværsdag, Arbeidsgiver.fra(orgnr)));
-
-        AssertionsForClassTypes.assertThat(ex.getFeilkode()).isEqualTo(InntektsmeldingException.LokalFeilKode.IKKE_ANSATT_PÅ_FRAVÆRSDATO.name());
-    }
-
-    @Test
     void skal_lage_arbeidsgiverinitiert_uregistrert_dialog_ny() {
         // Arrange
         var personIdent = new PersonIdent("11111111111");

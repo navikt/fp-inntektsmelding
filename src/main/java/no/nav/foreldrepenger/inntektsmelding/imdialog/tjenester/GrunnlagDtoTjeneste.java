@@ -139,18 +139,9 @@ public class GrunnlagDtoTjeneste {
                 }
                 return lagDialogDto(forespørsel.uuid(), lagAnsettelsePerioder(arbeidsforholdHosArbeidsgiver, forespørsel.førsteUttaksdato()));
             }
-
-            if (arbeidsforholdHosArbeidsgiver.stream().noneMatch(a -> erAnsattPåDato(a.ansettelsesperiode(), førsteFraværsdag))) {
-                LOG.info("Personen er ikke ansatt hos arbeidsgiver på oppgitt fraværsdato, og var ikke ansatt på skjæringstidspunktet til forespørsel {}",
-                    forespørsel.uuid());
-                throw new InntektsmeldingException(InntektsmeldingException.LokalFeilKode.IKKE_ANSATT_PÅ_FRAVÆRSDATO);
-            }
         } else {
+            // Ingen forespørsel å rute til. Valideringen i hentOpplysninger garanterer at personen er ansatt på fraværsdatoen
             arbeidsforholdHosArbeidsgiver = hentArbeidsforholdHosArbeidsgiver(fødselsnummer, arbeidsgiver, førsteFraværsdag);
-            if (arbeidsforholdHosArbeidsgiver.stream().noneMatch(a -> erAnsattPåDato(a.ansettelsesperiode(), førsteFraværsdag))) {
-                LOG.info("Personen er ikke ansatt hos arbeidsgiver på oppgitt fraværsdato, og det finnes ingen forespørsel å rute til");
-                throw new InntektsmeldingException(InntektsmeldingException.LokalFeilKode.IKKE_ANSATT_PÅ_FRAVÆRSDATO);
-            }
         }
 
         var personDto = new InntektsmeldingDialogDto.PersonInfoResponseDto(personInfo.fornavn(), personInfo.mellomnavn(), personInfo.etternavn(),
