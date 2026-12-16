@@ -10,7 +10,8 @@ public class InntektsmeldingException extends FunksjonellException {
     public enum LokalFeilKode {
         INGEN_SAK_FUNNET("Ingen sak funnet"),
         SENDT_FOR_TIDLIG("Sendt inntektsmelding for tidlig"),
-        FINNES_I_AAREG("Organisasjonsnummer er rapportert i Aa-reg");
+        FINNES_I_AAREG("Organisasjonsnummer er rapportert i Aa-reg"),
+        IKKE_ANSATT_PÅ_FRAVÆRSDATO("Søker er ikke ansatt hos arbeidsgiver på oppgitt fraværsdato");
         private final String feiltekst;
         LokalFeilKode(String feiltekst) {
             this.feiltekst = feiltekst;

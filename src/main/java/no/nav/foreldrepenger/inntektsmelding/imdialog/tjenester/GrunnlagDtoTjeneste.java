@@ -109,8 +109,7 @@ public class GrunnlagDtoTjeneste {
                                                                              LocalDate førsteFraværsdag,
                                                                              Arbeidsgiver arbeidsgiver) {
         var personInfo = finnPersoninfo(fødselsnummer, ytelsetype);
-        // Kun forespørsler med første uttaksdato før eller lik oppgitt fraværsdato, og innen siste 3,5 år,
-        // vurderes for ruting. Eldre forespørsler regnes ikke som relevante.
+
         var eldsteRelevanteDato = LocalDate.now().minusYears(3).minusMonths(6);
         var sisteForespørselForArbeidsgiver = forespørselBehandlingTjeneste.finnForespørslerForAktørId(personInfo.aktørId(), ytelsetype).stream()
             .filter(f -> f.arbeidsgiver().orgnr().equals(arbeidsgiver.orgnr()))
@@ -120,19 +119,30 @@ public class GrunnlagDtoTjeneste {
 
         if (sisteForespørselForArbeidsgiver.isPresent()) {
             var forespørsel = sisteForespørselForArbeidsgiver.get();
-            // Arbeidsgiverinitiert nyansatt er kun tillatt dersom personen faktisk er nyansatt, altså ikke var ansatt
-            // hos arbeidsgiveren på skjæringstidspunktet til siste forespørsel. Var personen ansatt både da og på
-            // oppgitt fraværsdato rutes innsendingen til den eksisterende forespørselen i stedet.
-            if (ansattPåSkjæringstidspunktOgFraværsdato(fødselsnummer, arbeidsgiver, forespørsel, førsteFraværsdag)) {
-                LOG.info("Personen var ansatt hos arbeidsgiver på skjæringstidspunktet til forespørsel {} og er ansatt på oppgitt fraværsdato, ruter til eksisterende forespørsel",
+            var skjæringstidspunkt = Optional.ofNullable(forespørsel.skjæringstidspunkt()).orElse(forespørsel.førsteUttaksdato());
+            var ansettelsesperioder = hentAnsettelsesperioderHosArbeidsgiver(fødselsnummer, arbeidsgiver, skjæringstidspunkt, førsteFraværsdag);
+
+            if (ansettelsesperioder.stream().anyMatch(periode -> erAnsattPåDato(periode, skjæringstidspunkt))) {
+                LOG.info("Personen var ansatt hos arbeidsgiver på skjæringstidspunktet til forespørsel {}, ruter til eksisterende forespørsel",
                     forespørsel.uuid());
                 if (forespørsel.forespørselType().equals(ForespørselType.BESTILT_AV_FAGSYSTEM)) {
                     MetrikkerTjeneste.loggRedirectFraAGITilVanligForespørsel(forespørsel);
                 }
                 return lagDialogDto(forespørsel.uuid());
             }
+
+            if (ansettelsesperioder.stream().noneMatch(periode -> erAnsattPåDato(periode, førsteFraværsdag))) {
+                LOG.info("Personen er ikke ansatt hos arbeidsgiver på oppgitt fraværsdato, og var ikke ansatt på skjæringstidspunktet til forespørsel {}",
+                    forespørsel.uuid());
+                throw new InntektsmeldingException(InntektsmeldingException.LokalFeilKode.IKKE_ANSATT_PÅ_FRAVÆRSDATO);
+            }
         }
 
+        if (!erAnsattHosArbeidsgiverPåDato(fødselsnummer, arbeidsgiver, førsteFraværsdag)) {
+            LOG.info("Personen er ikke ansatt hos arbeidsgiver på oppgitt fraværsdato, og det finnes ingen forespørsel å rute til");
+            throw new InntektsmeldingException(InntektsmeldingException.LokalFeilKode.IKKE_ANSATT_PÅ_FRAVÆRSDATO);
+        }
+        // Ingen eksisterende forespørsel - Nyansatt dialog preutfylles
         var personDto = new InntektsmeldingDialogDto.PersonInfoResponseDto(personInfo.fornavn(), personInfo.mellomnavn(), personInfo.etternavn(),
             personInfo.fødselsnummer().getIdent(), personInfo.aktørId().getAktørId());
         var organisasjonDto = lagOrganisasjonDto(arbeidsgiver);
@@ -216,23 +226,25 @@ public class GrunnlagDtoTjeneste {
         return null;
     }
 
-    private boolean ansattPåSkjæringstidspunktOgFraværsdato(PersonIdent fødselsnummer,
-                                                            Arbeidsgiver arbeidsgiver,
-                                                            ForespørselDto forespørsel,
-                                                            LocalDate førsteFraværsdag) {
-        var skjæringstidspunkt = Optional.ofNullable(forespørsel.skjæringstidspunkt()).orElse(forespørsel.førsteUttaksdato());
-        var tidligsteDato = skjæringstidspunkt.isBefore(førsteFraværsdag) ? skjæringstidspunkt : førsteFraværsdag;
-        var senesteDato = skjæringstidspunkt.isAfter(førsteFraværsdag) ? skjæringstidspunkt : førsteFraværsdag;
-        var ansettelsesperioder = arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, tidligsteDato, senesteDato).stream()
+    private boolean erAnsattHosArbeidsgiverPåDato(PersonIdent fødselsnummer, Arbeidsgiver arbeidsgiver, LocalDate dato) {
+        return arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, dato).stream()
+            .filter(arbeidsforhold -> arbeidsforhold.organisasjonsnummer().equals(arbeidsgiver.orgnr()))
+            .filter(arbeidsforhold -> ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD.equals(arbeidsforhold.type()))
+            .map(Arbeidsforhold::ansettelsesperiode)
+            .anyMatch(periode -> erAnsattPåDato(periode, dato));
+    }
+
+    private List<Arbeidsforhold.Ansettelsesperiode> hentAnsettelsesperioderHosArbeidsgiver(PersonIdent fødselsnummer,
+                                                                                         Arbeidsgiver arbeidsgiver,
+                                                                                         LocalDate dato1,
+                                                                                         LocalDate dato2) {
+        var tidligsteDato = dato1.isBefore(dato2) ? dato1 : dato2;
+        var senesteDato = dato1.isAfter(dato2) ? dato1 : dato2;
+        return arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, tidligsteDato, senesteDato).stream()
             .filter(arbeidsforhold -> arbeidsforhold.organisasjonsnummer().equals(arbeidsgiver.orgnr()))
             .filter(arbeidsforhold -> ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD.equals(arbeidsforhold.type()))
             .map(Arbeidsforhold::ansettelsesperiode)
             .toList();
-            return erAnsattPåDato(ansettelsesperioder, skjæringstidspunkt) && erAnsattPåDato(ansettelsesperioder, førsteFraværsdag);
-    }
-
-    private static boolean erAnsattPåDato(List<Arbeidsforhold.Ansettelsesperiode> ansettelsesperioder, LocalDate dato) {
-        return ansettelsesperioder.stream().anyMatch(periode -> erAnsattPåDato(periode, dato));
     }
 
     private static boolean erAnsattPåDato(Arbeidsforhold.Ansettelsesperiode ansettelsesperiode, LocalDate dato) {
