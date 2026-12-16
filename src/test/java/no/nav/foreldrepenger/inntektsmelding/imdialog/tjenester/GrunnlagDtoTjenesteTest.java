@@ -586,6 +586,8 @@ class GrunnlagDtoTjenesteTest {
         var forespørsel1 = new ForespørselEntitet(organisasjonsnummer, t1, new AktørIdEntitet(aktørId.getAktørId()), ytelsetype, "123", t1, ForespørselType.BESTILT_AV_FAGSYSTEM);
         var forespørsel2 = new ForespørselEntitet(organisasjonsnummer, t2, new AktørIdEntitet(aktørId.getAktørId()), ytelsetype, "123", t2, ForespørselType.BESTILT_AV_FAGSYSTEM);
         var personInfo = new PersonInfo("Navn", null, "Navnesen", fødselsnummer, new no.nav.foreldrepenger.inntektsmelding.integrasjoner.person.AktørId(aktørId.getAktørId()), LocalDate.now(), null, PersonInfo.Kjønn.MANN);
+        var ansettelsesperiode = new Arbeidsforhold.Ansettelsesperiode(førsteFraværsdag.minusDays(10), Tid.TIDENES_ENDE);
+        var arbeidsforhold = new Arbeidsforhold(organisasjonsnummer, ansettelsesperiode, ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD);
 
         when(personTjeneste.hentPersonFraIdent(fødselsnummer, ytelsetype)).thenReturn(personInfo);
         when(personTjeneste.hentPersonFraIdent(PersonIdent.fra(INNMELDER_UID), ytelsetype)).thenReturn(
@@ -593,15 +595,16 @@ class GrunnlagDtoTjenesteTest {
         when(forespørselBehandlingTjeneste.finnForespørslerForAktørId(aktørId, ytelsetype)).thenReturn(
             List.of(ForespørselDtoMapper.mapFraEntitet(forespørsel1), ForespørselDtoMapper.mapFraEntitet(forespørsel2)));
         when(organisasjonTjeneste.finnOrganisasjon(Arbeidsgiver.fra(organisasjonsnummer))).thenReturn(new Organisasjon("Bedriften", organisasjonsnummer));
-        when(arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, førsteFraværsdag)).thenReturn(List.of());
+        when(arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, førsteFraværsdag)).thenReturn(List.of(arbeidsforhold));
         // Ansatt på fraværsdato, men ikke på skjæringstidspunktet til siste forespørsel (t2)
-        when(arbeidsforholdTjeneste.hentArbeidsforhold(any(), any(), any())).thenReturn(List.of(
-            new Arbeidsforhold(organisasjonsnummer, new Arbeidsforhold.Ansettelsesperiode(førsteFraværsdag.minusDays(10), Tid.TIDENES_ENDE), ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD)));
+        when(arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, t2, førsteFraværsdag)).thenReturn(List.of(arbeidsforhold));
 
         var imDialogDto = grunnlagDtoTjeneste.lagArbeidsgiverinitiertNyansattDialogDto(fødselsnummer, ytelsetype, førsteFraværsdag, Arbeidsgiver.fra(organisasjonsnummer));
 
         assertThat(imDialogDto.forespørselUuid()).isNull();
         assertThat(imDialogDto.førsteUttaksdato()).isEqualTo(førsteFraværsdag);
+        assertThat(imDialogDto.ansettelsePerioder()).containsExactly(
+            new InntektsmeldingDialogDto.AnsettelsePeriodeDto(ansettelsesperiode.fom(), ansettelsesperiode.tom()));
     }
 
     @Test
