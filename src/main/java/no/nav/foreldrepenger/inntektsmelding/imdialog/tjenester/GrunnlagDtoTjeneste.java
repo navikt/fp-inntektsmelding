@@ -74,6 +74,10 @@ public class GrunnlagDtoTjeneste {
     }
 
     public InntektsmeldingDialogDto lagDialogDto(UUID forespørselUuid) {
+        return lagDialogDto(forespørselUuid, null);
+    }
+
+    private InntektsmeldingDialogDto lagDialogDto(UUID forespørselUuid, List<InntektsmeldingDialogDto.AnsettelsePeriodeDto> ansettelsePerioder) {
         var forespørsel = forespørselBehandlingTjeneste.hentForespørsel(forespørselUuid);
 
         var organisasjonsnummer = forespørsel.arbeidsgiver();
@@ -99,9 +103,11 @@ public class GrunnlagDtoTjeneste {
             forespørsel.uuid(),
             KodeverkMapper.mapForespørselStatus(forespørsel.status()),
             forespørsel.førsteUttaksdato(),
-            erArbeidsgiverInitiertNyansatt ? finnAnsettelsesperioder(new PersonIdent(personDto.fødselsnummer()),
-                organisasjonsnummer,
-                forespørsel.førsteUttaksdato()) : Collections.emptyList());
+            erArbeidsgiverInitiertNyansatt
+                ? ansettelsePerioder != null ? ansettelsePerioder : finnAnsettelsesperioder(new PersonIdent(personDto.fødselsnummer()),
+                    organisasjonsnummer,
+                    forespørsel.førsteUttaksdato())
+                : Collections.emptyList());
     }
 
     public InntektsmeldingDialogDto lagArbeidsgiverinitiertNyansattDialogDto(PersonIdent fødselsnummer,
@@ -117,36 +123,44 @@ public class GrunnlagDtoTjeneste {
             .filter(f -> !f.førsteUttaksdato().isAfter(førsteFraværsdag))
             .max(Comparator.comparing(ForespørselDto::førsteUttaksdato));
 
+        List<Arbeidsforhold> arbeidsforholdHosArbeidsgiver;
         if (sisteForespørselForArbeidsgiver.isPresent()) {
             var forespørsel = sisteForespørselForArbeidsgiver.get();
             var skjæringstidspunkt = Optional.ofNullable(forespørsel.skjæringstidspunkt()).orElse(forespørsel.førsteUttaksdato());
-            var ansettelsesperioder = hentAnsettelsesperioderHosArbeidsgiver(fødselsnummer, arbeidsgiver, skjæringstidspunkt, førsteFraværsdag);
+            arbeidsforholdHosArbeidsgiver = hentArbeidsforholdHosArbeidsgiver(fødselsnummer, arbeidsgiver, skjæringstidspunkt, førsteFraværsdag);
 
-            if (ansettelsesperioder.stream().anyMatch(periode -> erAnsattPåDato(periode, skjæringstidspunkt))) {
+            // Var personen ansatt på skjæringstidspunktet til siste forespørsel er det ikke en nyansettelse, og
+            // arbeidsgiver rutes til den, også når hen ikke er ansatt på fraværsdatoen.
+            if (arbeidsforholdHosArbeidsgiver.stream().anyMatch(a -> erAnsattPåDato(a.ansettelsesperiode(), skjæringstidspunkt))) {
                 LOG.info("Personen var ansatt hos arbeidsgiver på skjæringstidspunktet til forespørsel {}, ruter til eksisterende forespørsel",
                     forespørsel.uuid());
                 if (forespørsel.forespørselType().equals(ForespørselType.BESTILT_AV_FAGSYSTEM)) {
                     MetrikkerTjeneste.loggRedirectFraAGITilVanligForespørsel(forespørsel);
                 }
-                return lagDialogDto(forespørsel.uuid());
+                return lagDialogDto(forespørsel.uuid(), lagAnsettelsePerioder(arbeidsforholdHosArbeidsgiver, forespørsel.førsteUttaksdato()));
             }
 
-            if (ansettelsesperioder.stream().noneMatch(periode -> erAnsattPåDato(periode, førsteFraværsdag))) {
+            if (arbeidsforholdHosArbeidsgiver.stream().noneMatch(a -> erAnsattPåDato(a.ansettelsesperiode(), førsteFraværsdag))) {
                 LOG.info("Personen er ikke ansatt hos arbeidsgiver på oppgitt fraværsdato, og var ikke ansatt på skjæringstidspunktet til forespørsel {}",
                     forespørsel.uuid());
                 throw new InntektsmeldingException(InntektsmeldingException.LokalFeilKode.IKKE_ANSATT_PÅ_FRAVÆRSDATO);
             }
+        } else {
+            arbeidsforholdHosArbeidsgiver = hentArbeidsforholdHosArbeidsgiver(fødselsnummer, arbeidsgiver, førsteFraværsdag);
+            if (arbeidsforholdHosArbeidsgiver.stream().noneMatch(a -> erAnsattPåDato(a.ansettelsesperiode(), førsteFraværsdag))) {
+                LOG.info("Personen er ikke ansatt hos arbeidsgiver på oppgitt fraværsdato, og det finnes ingen forespørsel å rute til");
+                throw new InntektsmeldingException(InntektsmeldingException.LokalFeilKode.IKKE_ANSATT_PÅ_FRAVÆRSDATO);
+            }
         }
 
-        if (!erAnsattHosArbeidsgiverPåDato(fødselsnummer, arbeidsgiver, førsteFraværsdag)) {
-            LOG.info("Personen er ikke ansatt hos arbeidsgiver på oppgitt fraværsdato, og det finnes ingen forespørsel å rute til");
-            throw new InntektsmeldingException(InntektsmeldingException.LokalFeilKode.IKKE_ANSATT_PÅ_FRAVÆRSDATO);
-        }
-        // Ingen eksisterende forespørsel - Nyansatt dialog preutfylles
         var personDto = new InntektsmeldingDialogDto.PersonInfoResponseDto(personInfo.fornavn(), personInfo.mellomnavn(), personInfo.etternavn(),
             personInfo.fødselsnummer().getIdent(), personInfo.aktørId().getAktørId());
         var organisasjonDto = lagOrganisasjonDto(arbeidsgiver);
         var innmelderDto = lagInnmelderDto(ytelsetype);
+        var ansettelsePerioder = arbeidsforholdHosArbeidsgiver.stream()
+            .filter(a -> erAnsattPåDato(a.ansettelsesperiode(), førsteFraværsdag))
+            .map(a -> mapAnsettelsePeriode(a.ansettelsesperiode()))
+            .toList();
 
         return new InntektsmeldingDialogDto(personDto,
             organisasjonDto,
@@ -158,7 +172,7 @@ public class GrunnlagDtoTjeneste {
             null,
             KodeverkMapper.mapForespørselStatus(ForespørselStatus.UNDER_BEHANDLING),
             førsteFraværsdag,
-            finnAnsettelsesperioder(personInfo.fødselsnummer(), arbeidsgiver, førsteFraværsdag));
+            ansettelsePerioder);
     }
 
     public Optional<InntektsmeldingDialogDto> lagArbeidsgiverinitiertUregistrertDialogDto(PersonIdent fødselsnummer, Ytelsetype ytelsetype, LocalDate førsteUttaksdato, Arbeidsgiver arbeidsgiver,
@@ -219,6 +233,13 @@ public class GrunnlagDtoTjeneste {
             .toList();
     }
 
+    private List<InntektsmeldingDialogDto.AnsettelsePeriodeDto> lagAnsettelsePerioder(List<Arbeidsforhold> arbeidsforhold, LocalDate dato) {
+        return arbeidsforhold.stream()
+            .filter(a -> erAnsattPåDato(a.ansettelsesperiode(), dato))
+            .map(a -> mapAnsettelsePeriode(a.ansettelsesperiode()))
+            .toList();
+    }
+
     private InntektsmeldingDialogDto.AnsettelsePeriodeDto mapAnsettelsePeriode(Arbeidsforhold.Ansettelsesperiode ansettelsesperiode) {
         if (ansettelsesperiode != null) {
             return new InntektsmeldingDialogDto.AnsettelsePeriodeDto(ansettelsesperiode.fom(), ansettelsesperiode.tom());
@@ -226,24 +247,23 @@ public class GrunnlagDtoTjeneste {
         return null;
     }
 
-    private boolean erAnsattHosArbeidsgiverPåDato(PersonIdent fødselsnummer, Arbeidsgiver arbeidsgiver, LocalDate dato) {
-        return arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, dato).stream()
-            .filter(arbeidsforhold -> arbeidsforhold.organisasjonsnummer().equals(arbeidsgiver.orgnr()))
-            .filter(arbeidsforhold -> ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD.equals(arbeidsforhold.type()))
-            .map(Arbeidsforhold::ansettelsesperiode)
-            .anyMatch(periode -> erAnsattPåDato(periode, dato));
+    private List<Arbeidsforhold> hentArbeidsforholdHosArbeidsgiver(PersonIdent fødselsnummer, Arbeidsgiver arbeidsgiver, LocalDate dato) {
+        return filtrerArbeidsforholdHosArbeidsgiver(arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, dato), arbeidsgiver);
     }
 
-    private List<Arbeidsforhold.Ansettelsesperiode> hentAnsettelsesperioderHosArbeidsgiver(PersonIdent fødselsnummer,
-                                                                                         Arbeidsgiver arbeidsgiver,
-                                                                                         LocalDate dato1,
-                                                                                         LocalDate dato2) {
+    private List<Arbeidsforhold> hentArbeidsforholdHosArbeidsgiver(PersonIdent fødselsnummer,
+                                                                   Arbeidsgiver arbeidsgiver,
+                                                                   LocalDate dato1,
+                                                                   LocalDate dato2) {
         var tidligsteDato = dato1.isBefore(dato2) ? dato1 : dato2;
         var senesteDato = dato1.isAfter(dato2) ? dato1 : dato2;
-        return arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, tidligsteDato, senesteDato).stream()
-            .filter(arbeidsforhold -> arbeidsforhold.organisasjonsnummer().equals(arbeidsgiver.orgnr()))
-            .filter(arbeidsforhold -> ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD.equals(arbeidsforhold.type()))
-            .map(Arbeidsforhold::ansettelsesperiode)
+        return filtrerArbeidsforholdHosArbeidsgiver(arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, tidligsteDato, senesteDato), arbeidsgiver);
+    }
+
+    private static List<Arbeidsforhold> filtrerArbeidsforholdHosArbeidsgiver(List<Arbeidsforhold> arbeidsforhold, Arbeidsgiver arbeidsgiver) {
+        return arbeidsforhold.stream()
+            .filter(a -> a.organisasjonsnummer().equals(arbeidsgiver.orgnr()))
+            .filter(a -> ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD.equals(a.type()))
             .toList();
     }
 
