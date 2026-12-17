@@ -103,11 +103,19 @@ public class GrunnlagDtoTjeneste {
             forespørsel.uuid(),
             KodeverkMapper.mapForespørselStatus(forespørsel.status()),
             forespørsel.førsteUttaksdato(),
-            erArbeidsgiverInitiertNyansatt
-                ? ansettelsePerioder != null ? ansettelsePerioder : finnAnsettelsesperioder(new PersonIdent(personDto.fødselsnummer()),
-                    organisasjonsnummer,
-                    forespørsel.førsteUttaksdato())
-                : Collections.emptyList());
+            utledAnsettelsePerioder(forespørsel, personInfo.fødselsnummer(), ansettelsePerioder));
+    }
+
+    private List<InntektsmeldingDialogDto.AnsettelsePeriodeDto> utledAnsettelsePerioder(ForespørselDto forespørsel,
+                                                                                        PersonIdent fødselsnummer,
+                                                                                        List<InntektsmeldingDialogDto.AnsettelsePeriodeDto> alleredeHentedePerioder) {
+        if (!ForespørselType.ARBEIDSGIVERINITIERT_NYANSATT.equals(forespørsel.forespørselType())) {
+            return Collections.emptyList();
+        }
+        if (alleredeHentedePerioder != null) {
+            return alleredeHentedePerioder;
+        }
+        return finnAnsettelsesperioder(fødselsnummer, forespørsel.arbeidsgiver(), forespørsel.førsteUttaksdato());
     }
 
     public InntektsmeldingDialogDto lagArbeidsgiverinitiertNyansattDialogDto(PersonIdent fødselsnummer,
@@ -140,7 +148,6 @@ public class GrunnlagDtoTjeneste {
                 return lagDialogDto(forespørsel.uuid(), lagAnsettelsePerioder(arbeidsforholdHosArbeidsgiver, forespørsel.førsteUttaksdato()));
             }
         } else {
-            // Ingen forespørsel å rute til. Valideringen i hentOpplysninger garanterer at personen er ansatt på fraværsdatoen
             arbeidsforholdHosArbeidsgiver = hentArbeidsforholdHosArbeidsgiver(fødselsnummer, arbeidsgiver, førsteFraværsdag);
         }
 
