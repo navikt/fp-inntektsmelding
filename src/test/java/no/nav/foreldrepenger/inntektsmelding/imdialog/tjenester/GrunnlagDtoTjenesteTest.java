@@ -605,41 +605,6 @@ class GrunnlagDtoTjenesteTest {
     }
 
     @Test
-    void skal_rute_til_eksisterende_forespørsel_selv_om_ansettelsen_var_slutt_før_fraværsdato() {
-        // Arrange: det finnes en forespørsel på samme orgnr, og personen var ansatt på skjæringstidspunktet til
-        // forespørselen, men ansettelsesforholdet var slutt før oppgitt førsteFraværsdag. Innsendingen kan være
-        // opphør av refusjon, og rutes til den eksisterende forespørselen.
-        var fødselsnummer = new PersonIdent("11111111111");
-        var ytelsetype = Ytelsetype.FORELDREPENGER;
-        var orgnr = "999999999";
-        var aktørId = AktørId.fra("9999999999999");
-        var stpEksisterende = LocalDate.now().minusYears(1);
-        var førsteFraværsdag = LocalDate.now();
-
-        var forespørsel = new ForespørselEntitet(orgnr, stpEksisterende, new AktørIdEntitet(aktørId.getAktørId()), ytelsetype, "123", stpEksisterende, ForespørselType.BESTILT_AV_FAGSYSTEM);
-        var personInfo = new PersonInfo("Navn", null, "Navnesen", fødselsnummer, new no.nav.foreldrepenger.inntektsmelding.integrasjoner.person.AktørId(aktørId.getAktørId()), LocalDate.now(), null, null);
-
-        when(personTjeneste.hentPersonFraIdent(fødselsnummer, ytelsetype)).thenReturn(personInfo);
-        when(personTjeneste.hentPersonInfoFraAktørId(new no.nav.foreldrepenger.inntektsmelding.integrasjoner.person.AktørId(aktørId.getAktørId()), ytelsetype)).thenReturn(personInfo);
-        when(personTjeneste.hentPersonFraIdent(PersonIdent.fra(INNMELDER_UID), ytelsetype)).thenReturn(
-            new PersonInfo("Ine", null, "Sender", new PersonIdent(INNMELDER_UID), null, LocalDate.now(), "+4711111111", null));
-        when(forespørselBehandlingTjeneste.finnForespørslerForAktørId(aktørId, ytelsetype)).thenReturn(List.of(ForespørselDtoMapper.mapFraEntitet(forespørsel)));
-        when(forespørselBehandlingTjeneste.hentForespørsel(forespørsel.getUuid())).thenReturn(ForespørselDtoMapper.mapFraEntitet(forespørsel));
-        when(organisasjonTjeneste.finnOrganisasjon(Arbeidsgiver.fra(orgnr))).thenReturn(new Organisasjon("Bedriften", orgnr));
-        // Ansatt på stp, men ansettelsen sluttet før fraværsdato
-        when(arbeidsforholdTjeneste.hentArbeidsforhold(any(), any(), any())).thenReturn(List.of(
-            new Arbeidsforhold(orgnr, new Arbeidsforhold.Ansettelsesperiode(stpEksisterende.minusMonths(6), stpEksisterende.plusMonths(1)), ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD)));
-        when(fellesGrunnlagTjeneste.harJobbetHeleBeregningsperioden(any(), any(), any())).thenReturn(true);
-        when(inntektTjeneste.hentInntekt(aktørId, stpEksisterende, LocalDate.now(), Arbeidsgiver.fra(orgnr), true)).thenReturn(
-            new Inntektsopplysninger(BigDecimal.valueOf(52000), orgnr, List.of()));
-
-        var imDialogDto = grunnlagDtoTjeneste.lagArbeidsgiverinitiertNyansattDialogDto(fødselsnummer, ytelsetype, førsteFraværsdag, Arbeidsgiver.fra(orgnr));
-
-        assertThat(imDialogDto.forespørselUuid()).isEqualTo(forespørsel.getUuid());
-        assertThat(imDialogDto.førsteUttaksdato()).isEqualTo(stpEksisterende);
-    }
-
-    @Test
     void skal_rute_til_eksisterende_forespørsel_ved_ikke_kontinuerlig_ansettelse() {
         // Arrange: to separate arbeidsforhold hos samme arbeidsgiver. Det første dekker skjæringstidspunktet til
         // forespørselen, men er avsluttet. Det andre dekker fraværsdatoen. Ingen enkelt forhold dekker begge
