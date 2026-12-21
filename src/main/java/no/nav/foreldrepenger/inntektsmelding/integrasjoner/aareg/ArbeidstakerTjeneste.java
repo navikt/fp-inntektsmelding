@@ -36,7 +36,8 @@ public class ArbeidstakerTjeneste {
     public List<Arbeidsforhold> finnSøkersArbeidsforholdSomArbeidsgiverHarTilgangTil(PersonIdent ident, LocalDate førsteFraværsdag) {
         var alleArbeidsforholdTilSøker = arbeidsforholdTjeneste.hentArbeidsforhold(ident, førsteFraværsdag)
             .stream()
-            .filter(af -> ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD.equals(af.type()))
+            .filter(af -> ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD.equals(af.type())
+                || ArbeidsforholdType.MARITIMT_ARBEIDSFORHOLD.equals(af.type()))
             .toList();
         LOG.info("Fant {} arbeidsforhold i Aa-registeret for {}", alleArbeidsforholdTilSøker.size(), ident);
 

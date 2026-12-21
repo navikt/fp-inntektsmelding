@@ -226,7 +226,8 @@ public class GrunnlagDtoTjeneste {
                                                                                         LocalDate førsteFraværsdag) {
         return arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, førsteFraværsdag).stream()
             .filter(arbeidsforhold -> arbeidsforhold.organisasjonsnummer().equals(arbeidsgiver.orgnr()))
-            .filter(arbeidsforhold -> ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD.equals(arbeidsforhold.type()))
+            .filter(arbeidsforhold -> ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD.equals(arbeidsforhold.type())
+                || ArbeidsforholdType.MARITIMT_ARBEIDSFORHOLD.equals(arbeidsforhold.type()))
             .map(arbeidsforhold -> mapAnsettelsePeriode(arbeidsforhold.ansettelsesperiode()))
             .toList();
     }
@@ -261,7 +262,8 @@ public class GrunnlagDtoTjeneste {
     private static List<Arbeidsforhold> filtrerArbeidsforholdHosArbeidsgiver(List<Arbeidsforhold> arbeidsforhold, Arbeidsgiver arbeidsgiver) {
         return arbeidsforhold.stream()
             .filter(a -> a.organisasjonsnummer().equals(arbeidsgiver.orgnr()))
-            .filter(a -> ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD.equals(a.type()))
+            .filter(a -> ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD.equals(a.type())
+                || ArbeidsforholdType.MARITIMT_ARBEIDSFORHOLD.equals(a.type()))
             .toList();
     }
 

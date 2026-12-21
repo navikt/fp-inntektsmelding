@@ -23,6 +23,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -316,8 +318,9 @@ class GrunnlagDtoTjenesteTest {
         assertThat(forespørsler).isEmpty();
     }
 
-    @Test
-    void skal_lage_arbeidsgiverinitiert_nyansatt_dialog_ny() {
+    @ParameterizedTest
+    @EnumSource(value = ArbeidsforholdType.class, names = {"ORDINÆRT_ARBEIDSFORHOLD", "MARITIMT_ARBEIDSFORHOLD"})
+    void skal_lage_arbeidsgiverinitiert_nyansatt_dialog_ny(ArbeidsforholdType type) {
         // Arrange
         var fødselsnummer = new PersonIdent("11111111111");
         var ytelsetype = Ytelsetype.FORELDREPENGER;
@@ -345,8 +348,8 @@ class GrunnlagDtoTjenesteTest {
         when(organisasjonTjeneste.finnOrganisasjon(Arbeidsgiver.fra(organisasjonsnummer))).thenReturn(
             new Organisasjon("Bedriften", organisasjonsnummer));
         when(arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, førsteDatoMedRefusjon)).thenReturn(List.of(
-            new Arbeidsforhold(organisasjonsnummer, new Arbeidsforhold.Ansettelsesperiode(ansattfraDato1, Tid.TIDENES_ENDE), ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD),
-            new Arbeidsforhold(organisasjonsnummer, new Arbeidsforhold.Ansettelsesperiode(ansattFraDato2, Tid.TIDENES_ENDE), ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD)));
+            new Arbeidsforhold(organisasjonsnummer, new Arbeidsforhold.Ansettelsesperiode(ansattfraDato1, Tid.TIDENES_ENDE), type),
+            new Arbeidsforhold(organisasjonsnummer, new Arbeidsforhold.Ansettelsesperiode(ansattFraDato2, Tid.TIDENES_ENDE), type)));
 
         var imDialogDto = grunnlagDtoTjeneste.lagArbeidsgiverinitiertNyansattDialogDto(fødselsnummer,
             ytelsetype,
@@ -366,8 +369,9 @@ class GrunnlagDtoTjenesteTest {
         assertThat(imDialogDto.ansettelsePerioder()).isEqualTo(forventetAnsPerioder);
     }
 
-    @Test
-    void skal_rute_til_eksisterende_forespørsel_hvis_finnes_når_arbeidsgiverinitiert_nyansatt() {
+    @ParameterizedTest
+    @EnumSource(value = ArbeidsforholdType.class, names = {"ORDINÆRT_ARBEIDSFORHOLD", "MARITIMT_ARBEIDSFORHOLD"})
+    void skal_rute_til_eksisterende_forespørsel_hvis_finnes_når_arbeidsgiverinitiert_nyansatt(ArbeidsforholdType type) {
         // Arrange
         var personIdent = new PersonIdent("11111111111");
         var ytelsetype = Ytelsetype.FORELDREPENGER;
@@ -388,7 +392,7 @@ class GrunnlagDtoTjenesteTest {
             orgnr));
         // Ansatt både på skjæringstidspunktet til eksisterende forespørsel og på oppgitt fraværsdato
         when(arbeidsforholdTjeneste.hentArbeidsforhold(any(), any(), any())).thenReturn(List.of(
-            new Arbeidsforhold(orgnr, new Arbeidsforhold.Ansettelsesperiode(eksFpFørsteUttaksdato.minusMonths(1), Tid.TIDENES_ENDE), ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD)));
+            new Arbeidsforhold(orgnr, new Arbeidsforhold.Ansettelsesperiode(eksFpFørsteUttaksdato.minusMonths(1), Tid.TIDENES_ENDE), type)));
         when(fellesGrunnlagTjeneste.harJobbetHeleBeregningsperioden(any(), any(), any())).thenReturn(true);
         when(inntektTjeneste.hentInntekt(aktørId,
             eksFpFørsteUttaksdato,
@@ -409,8 +413,9 @@ class GrunnlagDtoTjenesteTest {
         assertThat(imDialogDto.ansettelsePerioder()).isEmpty();
     }
 
-    @Test
-    void skal_gi_eksisterende_forespørsel_med_ansettelsesperioder_hvis_finnes_for_arbeidsgiver_nyansatt() {
+    @ParameterizedTest
+    @EnumSource(value = ArbeidsforholdType.class, names = {"ORDINÆRT_ARBEIDSFORHOLD", "MARITIMT_ARBEIDSFORHOLD"})
+    void skal_gi_eksisterende_forespørsel_med_ansettelsesperioder_hvis_finnes_for_arbeidsgiver_nyansatt(ArbeidsforholdType type) {
         // Arrange
         var fødselsnummer = new PersonIdent("11111111111");
         var ytelsetype = Ytelsetype.FORELDREPENGER;
@@ -433,7 +438,7 @@ class GrunnlagDtoTjenesteTest {
             organisasjonsnummer));
         // Ansatt både på skjæringstidspunktet (første uttaksdato for nyansatt-forespørsel) og på oppgitt fraværsdato
         when(arbeidsforholdTjeneste.hentArbeidsforhold(any(), any(), any())).thenReturn(List.of(
-            new Arbeidsforhold(organisasjonsnummer, new Arbeidsforhold.Ansettelsesperiode(ansattfraDato1, Tid.TIDENES_ENDE), ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD)));
+            new Arbeidsforhold(organisasjonsnummer, new Arbeidsforhold.Ansettelsesperiode(ansattfraDato1, Tid.TIDENES_ENDE), type)));
         when(fellesGrunnlagTjeneste.harJobbetHeleBeregningsperioden(any(), any(), any())).thenReturn(true);
         when(inntektTjeneste.hentInntekt(aktørId,
             eksFpFørsteUttaksdato,
@@ -453,6 +458,12 @@ class GrunnlagDtoTjenesteTest {
         assertThat(imDialogDto.inntektsopplysninger().gjennomsnittLønn()).isNull();
         assertThat(imDialogDto.inntektsopplysninger().månedsinntekter()).isEmpty();
         assertThat(imDialogDto.ansettelsePerioder()).isEqualTo(List.of(forventetAnsattPeriode));
+
+        when(arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, eksFpFørsteUttaksdato)).thenReturn(List.of(
+            new Arbeidsforhold(organisasjonsnummer, new Arbeidsforhold.Ansettelsesperiode(ansattfraDato1, Tid.TIDENES_ENDE), type)));
+        var lagretDialog = grunnlagDtoTjeneste.lagDialogDto(forespørsel.getUuid());
+
+        assertThat(lagretDialog.ansettelsePerioder()).containsExactly(forventetAnsattPeriode);
     }
 
     @Test
@@ -568,8 +579,9 @@ class GrunnlagDtoTjenesteTest {
         assertThat(imDialogDto.førsteUttaksdato()).isEqualTo(førsteUttaksdato);
     }
 
-    @Test
-    void skal_lage_ny_dialog_når_personen_ikke_var_ansatt_på_stp_til_siste_forespørsel() {
+    @ParameterizedTest
+    @EnumSource(value = ArbeidsforholdType.class, names = {"ORDINÆRT_ARBEIDSFORHOLD", "MARITIMT_ARBEIDSFORHOLD"})
+    void skal_lage_ny_dialog_når_personen_ikke_var_ansatt_på_stp_til_siste_forespørsel(ArbeidsforholdType type) {
         // Arrange: det finnes to forespørsler på samme orgnr med uttaksdato før fraværsdatoen, men personen var ikke
         // ansatt hos arbeidsgiveren på skjæringstidspunktet til siste forespørsel. Det er dermed en reell
         // nyansettelse, og det skal opprettes en ny dialog i stedet for å rute til en av de eksisterende forespørslene.
@@ -585,7 +597,7 @@ class GrunnlagDtoTjenesteTest {
         var forespørsel2 = new ForespørselEntitet(organisasjonsnummer, t2, new AktørIdEntitet(aktørId.getAktørId()), ytelsetype, "123", t2, ForespørselType.BESTILT_AV_FAGSYSTEM);
         var personInfo = new PersonInfo("Navn", null, "Navnesen", fødselsnummer, new no.nav.foreldrepenger.inntektsmelding.integrasjoner.person.AktørId(aktørId.getAktørId()), LocalDate.now(), null, PersonInfo.Kjønn.MANN);
         var ansettelsesperiode = new Arbeidsforhold.Ansettelsesperiode(førsteFraværsdag.minusDays(10), Tid.TIDENES_ENDE);
-        var arbeidsforhold = new Arbeidsforhold(organisasjonsnummer, ansettelsesperiode, ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD);
+        var arbeidsforhold = new Arbeidsforhold(organisasjonsnummer, ansettelsesperiode, type);
 
         when(personTjeneste.hentPersonFraIdent(fødselsnummer, ytelsetype)).thenReturn(personInfo);
         when(personTjeneste.hentPersonFraIdent(PersonIdent.fra(INNMELDER_UID), ytelsetype)).thenReturn(

@@ -28,7 +28,8 @@ public class FellesGrunnlagTjeneste {
         var førsteDagIBeregningsperiode = skjæringstidspunkt.minusMonths(3).withDayOfMonth(1);
         return arbeidsforholdTjeneste.hentArbeidsforhold(personinfo.fødselsnummer(), skjæringstidspunkt).stream()
             .filter(af -> af.organisasjonsnummer().equals(arbeidsgiver.orgnr()))
-            .filter(af -> ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD.equals(af.type()))
+            .filter(af -> ArbeidsforholdType.ORDINÆRT_ARBEIDSFORHOLD.equals(af.type())
+                || ArbeidsforholdType.MARITIMT_ARBEIDSFORHOLD.equals(af.type()))
             .anyMatch(af -> af.ansettelsesperiode().fom().isBefore(førsteDagIBeregningsperiode));
     }
 }
