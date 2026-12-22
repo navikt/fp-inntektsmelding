@@ -143,12 +143,13 @@ class ArbeidstakerTjenesteTest {
     @Test
     void avviser_maritimt_arbeidsforhold_uten_altinn_tilgang() {
         var dato = LocalDate.now();
+        var arbeidsgiver = Arbeidsgiver.fra("000000001");
         var periode = new Arbeidsforhold.Ansettelsesperiode(dato.minusYears(1), Tid.TIDENES_ENDE);
         when(arbeidsforholdTjenesteMock.hentArbeidsforhold(TILFELDIG_PERSON_IDENT, dato)).thenReturn(
             List.of(new Arbeidsforhold("000000001", periode, ArbeidsforholdType.MARITIMT_ARBEIDSFORHOLD)));
 
-        assertThatThrownBy(() -> arbeidstakerTjeneste.sjekkAtSøkerHarArbeidsforholdHosArbeidsgiver(TILFELDIG_PERSON_IDENT, dato,
-            Arbeidsgiver.fra("000000001"))).isInstanceOf(ManglerTilgangException.class);
+        assertThatThrownBy(() -> arbeidstakerTjeneste.sjekkAtSøkerHarArbeidsforholdHosArbeidsgiver(TILFELDIG_PERSON_IDENT, dato, arbeidsgiver))
+            .isInstanceOf(ManglerTilgangException.class);
     }
 
     @Test
